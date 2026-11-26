@@ -1,40 +1,74 @@
 @extends('layouts.app', ['title' => 'Jadwal'])
 
-{{-- UC-01: jadwal publik. Nama dan nomor pemesan tidak ditampilkan (KNF-03). --}}
+{{-- UC-01: jadwal publik tanpa identitas pemesan (KNF-03). --}}
 @php
     $sports = collect($board)->groupBy(fn ($row) => $row['court']->sport);
     $cheapest = collect($board)->min(fn ($row) => $row['court']->hourly_rate);
     $nextDate = $date->addDay();
     $hasNextDate = $nextDate->lte($lastDate);
+    $requestedCourtId = (int) request()->query('lapangan');
+    $firstOpenCourtId = $requestedCourtId
+        ?: (collect($board)->first(fn ($row) => collect($row['slots'])->where('status', 'available')->isNotEmpty())['court']->id
+            ?? ($board[0]['court']->id ?? null));
+    $shortDate = $date->locale('id')->translatedFormat('D, j M');
+    $calGridStart = $firstDate->startOfWeek(\Carbon\CarbonInterface::MONDAY);
+    $calGridEnd = $lastDate->endOfWeek(\Carbon\CarbonInterface::SUNDAY);
+    $calTitle = $firstDate->month === $lastDate->month
+        ? $firstDate->locale('id')->translatedFormat('F Y')
+        : $firstDate->locale('id')->translatedFormat('M').' – '.$lastDate->locale('id')->translatedFormat('M Y');
 @endphp
 
 @section('hero')
-    <section class="hero">
-        <img class="hero-photo" src="{{ asset('images/hero.webp') }}" alt="" width="1360" height="798" fetchpriority="high">
-        <div class="hero-inner">
+    <section class="c-hero">
+        <div class="c-hero-inner">
             <h1>Lola Sport Bogor</h1>
-            <ul class="hero-meta">
-                <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-                    Kota Bogor
-                </li>
-                <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                    Buka setiap hari 07.00–01.00 WIB
-                </li>
-                <li>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M3 12h18"/></svg>
-                    {{ $sports->map(fn ($rows) => $rows->first()['court']->sportLabel())->join(' & ') ?: 'Futsal & Badminton' }}
-                </li>
-            </ul>
-            <div class="hero-actions">
-                <a class="btn btn-lg" href="#pilih-lapangan">Lihat jadwal</a>
+            <div class="c-hero-meta tnum">
+                <span>Futsal &amp; Badminton</span>
+                <span class="c-meta-dot" aria-hidden="true">·</span>
+                <span><x-icon name="clock" class="c-ico-xs" />07.00–01.00 WIB</span>
                 @if ($cheapest)
-                    <div class="hero-price">
-                        <small>Mulai dari</small>
-                        <strong>{{ rupiah($cheapest) }}</strong> <span>/jam</span>
-                    </div>
+                    <span class="c-meta-dot" aria-hidden="true">·</span>
+                    <span>Mulai {{ rupiah($cheapest) }}/jam</span>
                 @endif
+            </div>
+        </div>
+
+        <div class="c-date-scroller-wrap">
+            <div class="c-date-scroller">
+                <button type="button" class="c-date-arrow" data-scroll="-1" aria-label="Tanggal sebelumnya">
+                    <x-icon name="chevron-left" class="c-ico-sm" />
+                </button>
+                <div class="c-date-fade">
+                    <nav class="c-date-strip tnum" aria-label="Pilih tanggal">
+                        @for ($day = $firstDate; $day->lte($lastDate); $day = $day->addDay())
+                            <a href="{{ route('schedule', ['tanggal' => $day->format('Y-m-d')]) }}"
+                               @class(['c-day', 'active' => $day->equalTo($date)])
+                               @if ($day->equalTo($date)) aria-current="date" @endif>
+                                @if ($day->equalTo($firstDate))
+                                    Hari ini
+                                @elseif ($day->equalTo($firstDate->addDay()))
+                                    Besok
+                                @else
+                                    {{ $day->locale('id')->translatedFormat('D') }}
+                                @endif
+                                <strong>{{ $day->format('j') }}</strong>
+                                <small>{{ $day->locale('id')->translatedFormat('M') }}</small>
+                            </a>
+                        @endfor
+                    </nav>
+                </div>
+                <button type="button" class="c-date-arrow" data-scroll="1" aria-label="Tanggal berikutnya">
+                    <x-icon name="chevron-right" class="c-ico-sm" />
+                </button>
+                <button type="button"
+                        class="c-cal-btn"
+                        id="c-cal-btn"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="c-cal-modal">
+                    <x-icon name="calendar" class="c-ico-sm" />
+                    <span>Kalender</span>
+                </button>
             </div>
         </div>
     </section>
@@ -42,22 +76,25 @@
 
 @section('content')
     @if ($myBookings->isNotEmpty())
-        <section class="card my-bookings" aria-labelledby="pesanan-kamu">
-            <h2 id="pesanan-kamu">Pesanan kamu</h2>
+        <section class="my-bookings c-my-bookings" aria-labelledby="pesanan-kamu">
+            <h2 id="pesanan-kamu" class="c-my-bookings-head">
+                <x-icon name="calendar" class="c-ico-sm" />
+                Pesanan kamu
+            </h2>
             <ul>
                 @foreach ($myBookings as $mine)
                     <li>
-                        <div>
-                            <strong>{{ $mine->court->name }}</strong>
+                        <div class="c-my-bookings-info tnum">
+                            <strong>{{ $mine->court->name }} · {{ $mine->code }}</strong>
                             <span>{{ tanggal($mine->starts_at) }} · {{ jam($mine->starts_at) }}–{{ jam($mine->ends_at) }} WIB</span>
-                            <span class="small">
-                                {{ $mine->code }} · {{ $mine->status->label() }}
+                            <span @class(['c-my-bookings-status', 'is-pending' => $mine->status === \App\Enums\BookingStatus::Pending])>
+                                {{ $mine->status->label() }}
                                 @if ($mine->status === \App\Enums\BookingStatus::Pending)
-                                    · bayar sebelum {{ jam($mine->expires_at) }} WIB
+                                    · sebelum {{ jam($mine->expires_at) }} WIB
                                 @endif
                             </span>
                         </div>
-                        <a class="btn btn-small" href="{{ route('reservations.show', $mine) }}">
+                        <a class="c-btn c-btn-sm c-my-bookings-cta" href="{{ route('reservations.show', $mine) }}">
                             {{ $mine->status === \App\Enums\BookingStatus::Pending ? 'Lanjut bayar' : 'Lihat' }}
                         </a>
                     </li>
@@ -66,212 +103,420 @@
         </section>
     @endif
 
-    <x-booking-steps :current="1" />
-
-    <div class="booking-head" id="pilih-lapangan">
-        <h2 class="section-title">Pilih lapangan</h2>
+    <div class="c-sheet-head" id="pilih-lapangan">
         @if ($sports->count() > 1)
-            <div class="chips" role="group" aria-label="Pilih cabang olahraga">
-                <button type="button" class="chip active" data-sport="semua" aria-pressed="true">Semua</button>
+            <div class="c-pills" role="group" aria-label="Pilih cabang olahraga">
+                <button type="button" class="c-pill active" data-sport="semua" aria-pressed="true">Semua</button>
                 @foreach ($sports as $sport => $rows)
-                    <button type="button" class="chip" data-sport="{{ $sport }}" aria-pressed="false">{{ $rows->first()['court']->sportLabel() }}</button>
+                    <button type="button" class="c-pill" data-sport="{{ $sport }}" aria-pressed="false">{{ $rows->first()['court']->sportLabel() }}</button>
                 @endforeach
             </div>
         @endif
+        <div class="c-date-heading">
+            <h2>{{ tanggal($date) }}</h2>
+            <span class="c-wib">WIB</span>
+        </div>
     </div>
 
-    <div class="picker">
-        <div class="picker-head">
-            <h2>{{ tanggal($date) }}</h2>
-            <div class="legend" aria-label="Keterangan warna slot">
-                <span class="l-available">Kosong</span>
-                <span class="l-booked">Terisi</span>
-                <span class="l-blocked">Ditutup</span>
-            </div>
+    <div class="c-hidden-pick" id="hidden-pick-banner" hidden>
+        <span id="hidden-pick-text"></span>
+        <div class="c-hidden-pick-actions">
+            <button type="button" id="btn-show-pick">Lihat pilihan</button>
+            <button type="button" id="btn-clear-pick">Hapus</button>
         </div>
-        <div class="date-scroller">
-            <button type="button" class="date-arrow" data-scroll="-1" aria-label="Tanggal sebelumnya">&lsaquo;</button>
-            <nav class="date-strip" aria-label="Pilih tanggal">
-                @for ($day = $firstDate; $day->lte($lastDate); $day = $day->addDay())
-                    <a href="{{ route('schedule', ['tanggal' => $day->format('Y-m-d')]) }}#pilih-lapangan"
-                       @class(['active' => $day->equalTo($date)])
-                       @if ($day->equalTo($date)) aria-current="date" @endif>
-                        @if ($day->equalTo($firstDate))
-                            Hari ini
-                        @elseif ($day->equalTo($firstDate->addDay()))
-                            Besok
-                        @else
-                            {{ $day->locale('id')->translatedFormat('D') }}
-                        @endif
-                        <strong>{{ $day->format('j') }} {{ $day->locale('id')->translatedFormat('M') }}</strong>
-                    </a>
-                @endfor
-            </nav>
-            <button type="button" class="date-arrow" data-scroll="1" aria-label="Tanggal berikutnya">&rsaquo;</button>
-        </div>
+    </div>
+
+    <div class="c-feedback" id="slot-feedback" role="status" aria-live="polite" hidden>
+        <x-icon name="info" class="c-ico-sm" />
+        <span id="slot-feedback-text"></span>
     </div>
 
     @forelse ($board as $row)
         @php
-            $slots = collect($row['slots']);
-            $available = $slots->where('status', 'available')->count();
+            $court = $row['court'];
+            $slots = collect($row['slots'])->values()->map(function ($slot, $idx) use ($date) {
+                $hour = $slot['start']->hour;
+                $slot['index'] = $idx;
+                $slot['hour'] = $hour;
+                $slot['nextDay'] = ! $slot['start']->isSameDay($date);
+                return $slot;
+            });
+            $availableSlots = $slots->where('status', 'available');
+            $available = $availableSlots->count();
+            $firstAvailStart = $availableSlots->first() ? jam($availableSlots->first()['start']) : null;
             $past = $slots->where('status', 'past')->count();
+            $isOpen = $court->id === $firstOpenCourtId;
+            $periods = [
+                ['key' => 'pagi', 'label' => 'Pagi', 'items' => $slots->filter(fn ($s) => $s['hour'] >= 7 && $s['hour'] <= 11)],
+                ['key' => 'siang', 'label' => 'Siang', 'items' => $slots->filter(fn ($s) => $s['hour'] >= 12 && $s['hour'] <= 17)],
+                ['key' => 'malam', 'label' => 'Malam', 'items' => $slots->filter(fn ($s) => $s['hour'] >= 18 || $s['hour'] === 0)],
+            ];
+            $activePeriods = collect($periods)->filter(fn ($p) => $p['items']->contains(fn ($s) => $s['status'] !== 'past'));
         @endphp
-        <section class="card court-card" data-sport="{{ $row['court']->sport }}" aria-labelledby="court-{{ $row['court']->id }}">
-            <div class="court-layout">
-                <div class="court-photo">
-                    <img src="{{ $row['court']->photoUrl() }}" alt="Foto {{ $row['court']->name }} di Lola Sport" loading="lazy">
-                </div>
-                <div class="court-body">
-                    <div class="court-head">
-                        <div>
-                            <span class="sport-tag sport-{{ $row['court']->sport }}">{{ $row['court']->sportLabel() }}</span>
-                            <h3 id="court-{{ $row['court']->id }}">{{ $row['court']->name }}</h3>
-                            <p class="court-summary">
-                                @if ($available > 0)
-                                    <strong>{{ $available }} jam kosong</strong> di tanggal ini
-                                @else
-                                    Tidak ada jam kosong di tanggal ini
-                                @endif
-                            </p>
+        <section @class(['c-court', 'court-card', 'is-open' => $isOpen])
+                 data-sport="{{ $court->sport }}"
+                 data-court-id="{{ $court->id }}"
+                 aria-labelledby="court-{{ $court->id }}">
+            <div class="c-court-desktop">
+                <div class="c-court-head">
+                    <img class="c-court-thumb" src="{{ $court->photoUrl() }}" alt="Foto {{ $court->name }} di Lola Sport" width="64" height="64" loading="lazy">
+                    <div class="c-court-info">
+                        <div class="c-court-top">
+                            <h3 id="court-{{ $court->id }}">{{ $court->name }}</h3>
+                            <span class="c-court-price tnum">{{ rupiah($court->hourly_rate) }}/jam</span>
                         </div>
-                        <div class="price-block">
-                            <small>Harga</small>
-                            <span class="price">{{ rupiah($row['court']->hourly_rate) }}/jam</span>
+                        <div class="c-court-sub tnum">
+                            <span>{{ $court->sportLabel() }}</span>
+                            <span class="c-sep" aria-hidden="true">·</span>
+                            @if ($available > 0)
+                                <span class="c-avail">{{ $available }} jam kosong{{ $firstAvailStart ? ' · mulai '.$firstAvailStart : '' }}</span>
+                            @else
+                                <span class="c-avail is-zero">Penuh hari ini</span>
+                            @endif
                         </div>
                     </div>
+                    <button type="button"
+                            class="c-court-toggle"
+                            data-toggle-court="{{ $court->id }}"
+                            aria-expanded="{{ $isOpen ? 'true' : 'false' }}"
+                            aria-controls="court-panel-{{ $court->id }}"
+                            aria-label="Tampilkan atau sembunyikan jadwal {{ $court->name }}">
+                        <x-icon name="chevron-down" class="c-chev" />
+                    </button>
+                </div>
 
+                <div class="c-court-body" id="court-panel-{{ $court->id }}">
                     @if ($available === 0)
-                        <div class="court-full">
-                            <span>Jadwal di tanggal ini sudah penuh.</span>
+                        <div class="c-court-full">
+                            <span>Semua jadwal {{ $court->name }} di tanggal ini sudah penuh.</span>
                             @if ($hasNextDate)
-                                <a href="{{ route('schedule', ['tanggal' => $nextDate->format('Y-m-d')]) }}#pilih-lapangan">Lihat besok &rarr;</a>
+                                <a class="c-btn c-btn-outline c-btn-sm" href="{{ route('schedule', ['tanggal' => $nextDate->format('Y-m-d')]) }}">
+                                    Lihat besok
+                                    <x-icon name="arrow-right" class="c-ico-xs" />
+                                </a>
                             @endif
+                        </div>
+                    @elseif ($activePeriods->count() >= 2)
+                        <div class="c-period-tabs" role="group" aria-label="Saring waktu {{ $court->name }}">
+                            <button type="button" class="c-period-tab active" data-period-filter="all" aria-pressed="true">Semua</button>
+                            @foreach ($activePeriods as $ap)
+                                <button type="button" class="c-period-tab" data-period-filter="{{ $ap['key'] }}" aria-pressed="false">{{ $ap['label'] }}</button>
+                            @endforeach
                         </div>
                     @endif
 
-                    <div @class(['slots', 'hide-past' => $past > 0])>
-                        @foreach ($row['slots'] as $slot)
-                            @php
-                                // Jam 00.00 ke atas sudah masuk tanggal kalender berikutnya.
-                                $nextDay = ! $slot['start']->isSameDay($date);
-                                $slotNote = $nextDay ? $slot['start']->locale('id')->translatedFormat('D, j M') : '60 menit';
-                            @endphp
-                            @if ($slot['status'] === 'available')
-                                <a class="slot slot-available"
-                                   href="{{ route('reservations.create', ['lapangan' => $row['court']->id, 'tanggal' => $date->format('Y-m-d'), 'jam' => $slot['start']->hour, 'durasi' => 1]) }}"
-                                   data-court="{{ $row['court']->id }}"
-                                   data-court-name="{{ $row['court']->name }}"
-                                   data-index="{{ $loop->index }}"
-                                   data-hour="{{ $slot['start']->hour }}"
-                                   data-start="{{ jam($slot['start']) }}"
-                                   data-end="{{ jam($slot['start']->addHour()) }}"
-                                   data-price="{{ $row['court']->hourly_rate }}"
-                                   aria-label="Pilih {{ $row['court']->name }} jam {{ jam($slot['start']) }}{{ $nextDay ? ', '.tanggal($slot['start']) : '' }}">
-                                    <span class="slot-check" aria-hidden="true">&check;</span>
-                                    <small>{{ $slotNote }}</small>
-                                    <b>{{ jam($slot['start']) }}–{{ jam($slot['start']->addHour()) }}</b>
-                                    <span class="slot-price">{{ rupiah($row['court']->hourly_rate) }}</span>
-                                </a>
-                            @else
-                                <span class="slot slot-{{ $slot['status'] }}">
-                                    <small>{{ $slotNote }}</small>
-                                    <b>{{ jam($slot['start']) }}–{{ jam($slot['start']->addHour()) }}</b>
-                                    <span class="slot-price">{{ ['booked' => 'Terisi', 'blocked' => 'Ditutup', 'past' => 'Lewat'][$slot['status']] }}</span>
-                                </span>
+                    <div @class(['c-slots-wrap', 'hide-past' => $past > 0])>
+                        @foreach ($periods as $period)
+                            @if ($period['items']->isNotEmpty())
+                                @php $onlyPast = $period['items']->every(fn ($s) => $s['status'] === 'past'); @endphp
+                                <div @class(['c-period', 'is-only-past' => $onlyPast]) data-period-group="{{ $period['key'] }}">
+                                    <div class="c-period-label">{{ $period['label'] }}</div>
+                                    <div class="c-slots tnum">
+                                        @foreach ($period['items'] as $slot)
+                                            @php
+                                                $start = $slot['start'];
+                                                $end = $start->addHour();
+                                                $nextDay = $slot['nextDay'];
+                                                $nextDayShort = $nextDay ? $start->locale('id')->translatedFormat('D, j M') : null;
+                                            @endphp
+                                            @if ($slot['status'] === 'available')
+                                                <a class="c-slot c-slot-open slot-available"
+                                                   href="{{ route('reservations.create', ['lapangan' => $court->id, 'tanggal' => $date->format('Y-m-d'), 'jam' => $start->hour, 'durasi' => 1]) }}"
+                                                   data-court="{{ $court->id }}"
+                                                   data-court-name="{{ $court->name }}"
+                                                   data-sport="{{ $court->sport }}"
+                                                   data-index="{{ $slot['index'] }}"
+                                                   data-hour="{{ $start->hour }}"
+                                                   data-start="{{ jam($start) }}"
+                                                   data-end="{{ jam($end) }}"
+                                                   data-date-label="{{ $nextDayShort ?? $shortDate }}"
+                                                   data-price="{{ $court->hourly_rate }}"
+                                                   aria-label="Pilih {{ $court->name }} jam {{ jam($start) }}{{ $nextDay ? ', '.tanggal($start) : '' }}">
+                                                    <span class="c-slot-dur">60 Menit</span>
+                                                    <span class="c-slot-row">
+                                                        <span class="c-slot-check" aria-hidden="true"><x-icon name="check" class="c-ico-xs" /></span>
+                                                        <span class="c-slot-time">{{ jam($start) }} – {{ jam($end) }}</span>
+                                                    </span>
+                                                    @if ($nextDayShort)
+                                                        <span class="c-slot-note">{{ $nextDayShort }}</span>
+                                                    @endif
+                                                </a>
+                                            @else
+                                                <span @class(['c-slot', 'c-slot-'.$slot['status'], 'slot-'.$slot['status']])>
+                                                    <span class="c-slot-time">{{ jam($start) }} – {{ jam($end) }}</span>
+                                                    <span class="c-slot-note">
+                                                        @if ($nextDayShort && $slot['status'] !== 'past'){{ $nextDayShort }} · @endif{{ ['booked' => 'Terisi', 'blocked' => 'Ditutup', 'past' => 'Lewat'][$slot['status']] }}
+                                                    </span>
+                                                </span>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </div>
                             @endif
                         @endforeach
                     </div>
+
                     @if ($past > 0)
-                        <button type="button" class="slot-toggle" aria-expanded="false"
-                                data-show="{{ $past }} jam sudah lewat · <u>tampilkan</u>"
-                                data-hide="<u>Sembunyikan jam yang sudah lewat</u>">
-                            {{ $past }} jam sudah lewat · <u>tampilkan</u>
+                        <button type="button" class="c-past-toggle" aria-expanded="false"
+                                data-show="{{ $past }} jam sudah lewat · <strong>Tampilkan</strong>"
+                                data-hide="<strong>Sembunyikan jam yang sudah lewat</strong>">
+                            {{ $past }} jam sudah lewat · <strong>Tampilkan</strong>
                         </button>
                     @endif
                 </div>
             </div>
         </section>
     @empty
-        <div class="card">Belum ada lapangan yang aktif.</div>
+        <div class="c-empty">Belum ada lapangan yang aktif.</div>
     @endforelse
 
-    <section class="card steps-card" aria-labelledby="cara-pesan">
-        <h2 id="cara-pesan">Cara pesan</h2>
-        <ol class="steps">
-            <li><div><strong>Pilih jam kosong</strong><span>Ketuk satu atau beberapa jam berurutan, lalu tekan Lanjut. Tanpa daftar akun.</span></div></li>
-            <li><div><strong>Bayar DP {{ $setting->dp_percent }}% atau lunas</strong><span>Kirim buktinya paling lambat {{ $setting->hold_minutes }} menit setelah memesan. Lewat dari itu, slot dibuka lagi untuk orang lain.</span></div></li>
-            <li><div><strong>Datang dan main</strong><span>Lunasi sisanya sebelum main, lewat web atau tunai di tempat.</span></div></li>
-        </ol>
-    </section>
-
-    <div class="select-bar" id="select-bar" hidden data-base="{{ route('reservations.create') }}" data-date="{{ $date->format('Y-m-d') }}">
-        <div class="select-bar-inner">
-            <div class="select-bar-info">
-                <span id="select-bar-detail"></span>
-                <strong id="select-bar-total"></strong>
+    <section class="c-howto" aria-labelledby="cara-pesan">
+        <h2 class="c-howto-title" id="cara-pesan">Cara pesan &amp; aturan DP</h2>
+        <dl class="c-howto-rules">
+            <div class="c-howto-item">
+                <dt>Pilih jam kosong</dt>
+                <dd>Pilih satu atau beberapa jam berurutan di satu lapangan, lalu tekan Lanjut.</dd>
             </div>
-            <button type="button" class="btn btn-outline" id="select-bar-clear">Batal</button>
-            <a class="btn" id="select-bar-next" href="#">Lanjut</a>
+            <div class="c-howto-item">
+                <dt>Bayar DP {{ $setting->dp_percent }}% atau lunas</dt>
+                <dd>Kirim bukti bayar QRIS maksimal {{ $setting->hold_minutes }} menit agar slot tetap terkunci.</dd>
+            </div>
+            <div class="c-howto-item">
+                <dt>Datang dan main</dt>
+                <dd>Tunjukkan kode booking ke penjaga. Sisa pembayaran bisa lewat web atau tunai di tempat.</dd>
+            </div>
+        </dl>
+    </section>
+@endsection
+
+@section('bottom-bar')
+    {{-- Dialog mini-kalender 30 hari (KF-26) dirender di luar .c-top-canvas agar tidak terpotong. --}}
+    <div class="c-cal-backdrop" id="c-cal-modal" hidden>
+        <div class="c-cal-dialog" role="dialog" aria-modal="true" aria-labelledby="c-cal-title">
+            <div class="c-cal-head">
+                <div>
+                    <h2 id="c-cal-title">{{ $calTitle }}</h2>
+                    <span class="c-cal-sub">Pilih tanggal dalam 30 hari ke depan</span>
+                </div>
+                <button type="button" class="c-cal-close" id="c-cal-close" aria-label="Tutup kalender">
+                    <x-icon name="x" class="c-ico-sm" />
+                </button>
+            </div>
+            <div class="c-cal-weekdays" aria-hidden="true">
+                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+            </div>
+            <div class="c-cal-grid tnum">
+                @for ($cd = $calGridStart; $cd->lte($calGridEnd); $cd = $cd->addDay())
+                    @php
+                        $inRange = $cd->gte($firstDate) && $cd->lte($lastDate);
+                        $isSelected = $cd->equalTo($date);
+                        $isToday = $cd->equalTo($firstDate);
+                        $showMonth = $cd->day === 1 || $cd->equalTo($firstDate);
+                    @endphp
+                    @if ($inRange)
+                        <a href="{{ route('schedule', ['tanggal' => $cd->format('Y-m-d')]) }}"
+                           @class(['c-cal-day', 'is-active' => $isSelected, 'is-today' => $isToday])
+                           @if ($isSelected) aria-current="date" @endif
+                           aria-label="{{ tanggal($cd) }}">
+                            <span>{{ $cd->format('j') }}</span>
+                            @if ($showMonth)
+                                <small>{{ $cd->locale('id')->translatedFormat('M') }}</small>
+                            @endif
+                        </a>
+                    @else
+                        <span class="c-cal-day is-out" aria-hidden="true">{{ $cd->format('j') }}</span>
+                    @endif
+                @endfor
+            </div>
+        </div>
+    </div>
+
+    <div class="c-float-bar-wrap" id="select-bar" hidden data-base="{{ route('reservations.create') }}" data-date="{{ $date->format('Y-m-d') }}">
+        <div class="c-float-bar">
+            <div class="c-float-info tnum" aria-live="polite">
+                <strong id="select-bar-court"></strong>
+                <span id="select-bar-detail"></span>
+            </div>
+            <div class="c-float-right">
+                <strong class="c-float-total tnum" id="select-bar-total"></strong>
+                <button type="button" class="c-float-clear" id="select-bar-clear" aria-label="Batal pilih">
+                    <x-icon name="x" class="c-ico-sm" />
+                </button>
+                <a class="c-float-go" id="select-bar-next" href="#">
+                    Lanjut
+                    <x-icon name="arrow-right" class="c-ico-sm" />
+                </a>
+            </div>
         </div>
     </div>
 
     <script>
         (function () {
-            // Filter cabang olahraga.
-            var chips = document.querySelectorAll('.chip[data-sport]');
-            chips.forEach(function (chip) {
-                chip.addEventListener('click', function () {
-                    var sport = chip.dataset.sport;
-                    chips.forEach(function (c) {
-                        c.classList.toggle('active', c === chip);
-                        c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
-                    });
-                    document.querySelectorAll('.court-card').forEach(function (card) {
-                        card.hidden = sport !== 'semua' && card.dataset.sport !== sport;
+            var currentSport = 'semua';
+            var chips = document.querySelectorAll('.c-pill[data-sport]');
+            var cards = document.querySelectorAll('.c-court[data-sport]');
+            var bar = document.getElementById('select-bar');
+            var hiddenBanner = document.getElementById('hidden-pick-banner');
+            var hiddenText = document.getElementById('hidden-pick-text');
+            var feedbackBox = document.getElementById('slot-feedback');
+            var feedbackText = document.getElementById('slot-feedback-text');
+            var links = Array.prototype.slice.call(document.querySelectorAll('a.slot-available[data-court]'));
+            var chosen = { court: null, idx: [] };
+            var feedbackTimer = null;
+            var rupiah = function (n) { return 'Rp' + n.toLocaleString('id-ID'); };
+
+            function showFeedback(msg) {
+                if (!feedbackBox || !feedbackText) return;
+                feedbackText.textContent = msg;
+                feedbackBox.hidden = false;
+                clearTimeout(feedbackTimer);
+                feedbackTimer = setTimeout(function () { feedbackBox.hidden = true; }, 4500);
+            }
+
+            // Popover mini-kalender 30 hari dengan dukungan tombol Escape dan pemulihan fokus.
+            var calBtn = document.getElementById('c-cal-btn');
+            var calModal = document.getElementById('c-cal-modal');
+            var calClose = document.getElementById('c-cal-close');
+
+            function closeCal(restoreFocus) {
+                if (!calModal || calModal.hidden) return;
+                calModal.hidden = true;
+                if (calBtn) {
+                    calBtn.setAttribute('aria-expanded', 'false');
+                    if (restoreFocus) calBtn.focus();
+                }
+            }
+
+            if (calBtn && calModal) {
+                calBtn.addEventListener('click', function () {
+                    calModal.hidden = false;
+                    calBtn.setAttribute('aria-expanded', 'true');
+                    var activeDay = calModal.querySelector('.c-cal-day.is-active') || calClose;
+                    if (activeDay) activeDay.focus();
+                });
+                if (calClose) calClose.addEventListener('click', function () { closeCal(true); });
+                calModal.addEventListener('click', function (event) {
+                    if (event.target === calModal) closeCal(true);
+                });
+                document.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape' && !calModal.hidden) closeCal(true);
+                });
+            }
+
+            document.querySelectorAll('[data-toggle-court]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var card = btn.closest('.c-court');
+                    var isOpen = card.classList.toggle('is-open');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+            });
+
+            document.querySelectorAll('.c-period-tabs').forEach(function (group) {
+                var body = group.closest('.c-court-body');
+                var tabs = group.querySelectorAll('.c-period-tab');
+                var periods = body.querySelectorAll('[data-period-group]');
+                tabs.forEach(function (tab) {
+                    tab.addEventListener('click', function () {
+                        var target = tab.dataset.periodFilter;
+                        tabs.forEach(function (t) {
+                            var on = t === tab;
+                            t.classList.toggle('active', on);
+                            t.setAttribute('aria-pressed', on ? 'true' : 'false');
+                        });
+                        periods.forEach(function (p) {
+                            p.hidden = target !== 'all' && p.dataset.periodGroup !== target;
+                        });
                     });
                 });
             });
 
-            // Langkah 1: pilih satu atau beberapa jam berurutan di satu lapangan.
-            var bar = document.getElementById('select-bar');
-            var links = Array.prototype.slice.call(document.querySelectorAll('a.slot-available[data-court]'));
-            var chosen = { court: null, idx: [] };
-            var rupiah = function (n) { return 'Rp' + n.toLocaleString('id-ID'); };
+            function applySportFilter(sport) {
+                currentSport = sport;
+                chips.forEach(function (c) {
+                    var on = c.dataset.sport === sport;
+                    c.classList.toggle('active', on);
+                    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                var firstVisible = null;
+                var anyVisibleOpen = false;
+                cards.forEach(function (card) {
+                    var hide = sport !== 'semua' && card.dataset.sport !== sport;
+                    card.hidden = hide;
+                    if (!hide) {
+                        if (!firstVisible) firstVisible = card;
+                        if (card.classList.contains('is-open')) anyVisibleOpen = true;
+                    }
+                });
+                if (firstVisible && !anyVisibleOpen) {
+                    firstVisible.classList.add('is-open');
+                    var trg = firstVisible.querySelector('[data-toggle-court]');
+                    if (trg) trg.setAttribute('aria-expanded', 'true');
+                }
+                updateHiddenBanner();
+            }
 
+            chips.forEach(function (chip) {
+                chip.addEventListener('click', function () { applySportFilter(chip.dataset.sport); });
+            });
+
+            // Aturan bisnis: satu pesanan hanya untuk jam berurutan di satu lapangan.
             links.forEach(function (link) {
                 link.setAttribute('role', 'button');
                 link.setAttribute('aria-pressed', 'false');
                 link.addEventListener('click', function (event) {
                     event.preventDefault();
-                    choose(link.dataset.court, Number(link.dataset.index));
+                    choose(link.dataset.court, Number(link.dataset.index), true);
                 });
-                // Tautan ini berperan sebagai tombol, jadi Space juga harus memilih slot.
                 link.addEventListener('keydown', function (event) {
                     if (event.key !== ' ') return;
                     event.preventDefault();
-                    choose(link.dataset.court, Number(link.dataset.index));
+                    choose(link.dataset.court, Number(link.dataset.index), true);
                 });
             });
 
-            function choose(court, i) {
-                var min = Math.min.apply(null, chosen.idx), max = Math.max.apply(null, chosen.idx);
+            function choose(court, i, announce) {
+                var min = chosen.idx.length ? Math.min.apply(null, chosen.idx) : i;
+                var max = chosen.idx.length ? Math.max.apply(null, chosen.idx) : i;
+                var target = links.find(function (l) { return l.dataset.court === court && Number(l.dataset.index) === i; });
                 if (chosen.court !== court || chosen.idx.length === 0) {
+                    if (announce && chosen.court && chosen.court !== court && target) {
+                        showFeedback('Pilihan dipindah ke ' + target.dataset.courtName + '. Satu pesanan untuk satu lapangan.');
+                    }
                     chosen = { court: court, idx: [i] };
                 } else if (chosen.idx.indexOf(i) !== -1) {
                     chosen.idx = (i === min || i === max) ? chosen.idx.filter(function (x) { return x !== i; }) : [i];
+                    if (chosen.idx.length === 0) chosen.court = null;
                 } else if (i === max + 1 || i === min - 1) {
                     chosen.idx.push(i);
                 } else {
                     chosen.idx = [i];
+                    if (announce && target) {
+                        showFeedback('Pilihan dipindah ke jam ' + target.dataset.start + ' karena durasi harus berurutan.');
+                    }
                 }
                 render();
             }
 
-            function render() {
-                var picked = links.filter(function (l) {
+            function getPicked() {
+                return links.filter(function (l) {
                     return l.dataset.court === chosen.court && chosen.idx.indexOf(Number(l.dataset.index)) !== -1;
-                }).sort(function (a, b) { return a.dataset.index - b.dataset.index; });
+                }).sort(function (a, b) { return Number(a.dataset.index) - Number(b.dataset.index); });
+            }
+
+            function updateHiddenBanner() {
+                if (!hiddenBanner) return;
+                var picked = getPicked();
+                if (!picked.length) { hiddenBanner.hidden = true; return; }
+                var first = picked[0], last = picked[picked.length - 1];
+                var isHidden = currentSport !== 'semua' && first.dataset.sport !== currentSport;
+                hiddenBanner.hidden = !isHidden;
+                if (isHidden) {
+                    hiddenText.textContent = 'Pilihan aktif: ' + first.dataset.courtName + ', ' + first.dataset.dateLabel + ', ' + first.dataset.start + '–' + last.dataset.end;
+                }
+            }
+
+            function render() {
+                var picked = getPicked();
                 links.forEach(function (l) {
                     var on = picked.indexOf(l) !== -1;
                     l.classList.toggle('selected', on);
@@ -279,10 +524,12 @@
                 });
                 bar.hidden = picked.length === 0;
                 document.body.classList.toggle('has-select-bar', picked.length > 0);
+                updateHiddenBanner();
                 if (picked.length === 0) return;
+
                 var first = picked[0], last = picked[picked.length - 1];
-                document.getElementById('select-bar-detail').textContent =
-                    first.dataset.courtName + ' · ' + picked.length + ' jam · ' + first.dataset.start + '–' + last.dataset.end;
+                document.getElementById('select-bar-court').textContent = first.dataset.courtName + ' · ' + first.dataset.dateLabel;
+                document.getElementById('select-bar-detail').textContent = picked.length + ' jam · ' + first.dataset.start + '–' + last.dataset.end + ' WIB';
                 document.getElementById('select-bar-total').textContent = rupiah(Number(first.dataset.price) * picked.length);
                 document.getElementById('select-bar-next').href = bar.dataset.base + '?' + new URLSearchParams({
                     lapangan: first.dataset.court, tanggal: bar.dataset.date, jam: first.dataset.hour, durasi: picked.length
@@ -293,36 +540,50 @@
                 chosen = { court: null, idx: [] };
                 render();
             });
+            document.getElementById('btn-show-pick').addEventListener('click', function () {
+                applySportFilter('semua');
+                if (chosen.court) {
+                    var card = document.querySelector('.c-court[data-court-id="' + chosen.court + '"]');
+                    if (card) {
+                        card.classList.add('is-open');
+                        var trg = card.querySelector('[data-toggle-court]');
+                        if (trg) trg.setAttribute('aria-expanded', 'true');
+                        card.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+                    }
+                }
+            });
+            document.getElementById('btn-clear-pick').addEventListener('click', function () {
+                chosen = { court: null, idx: [] };
+                render();
+            });
 
-            // Kembali dari langkah 2 lewat "Ubah jam": pilihan sebelumnya dipulihkan.
+            // Pulihkan pilihan jam saat pelanggan kembali dari /pesan lewat tautan Ubah jam.
             var params = new URLSearchParams(location.search);
-            var first = links.filter(function (l) {
+            var firstParam = links.filter(function (l) {
                 return l.dataset.court === params.get('lapangan') && l.dataset.hour === params.get('jam');
             })[0];
-            if (first) {
+            if (firstParam) {
                 var count = Math.max(1, Number(params.get('durasi')) || 1);
-                for (var k = 0; k < count; k++) choose(first.dataset.court, Number(first.dataset.index) + k);
+                for (var k = 0; k < count; k++) choose(firstParam.dataset.court, Number(firstParam.dataset.index) + k, false);
             }
 
-            // Tampilkan/sembunyikan jam yang sudah lewat.
-            document.querySelectorAll('.slot-toggle').forEach(function (btn) {
+            document.querySelectorAll('.c-past-toggle').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    var slots = btn.previousElementSibling;
-                    var hidden = slots.classList.toggle('hide-past');
+                    var wrap = btn.previousElementSibling;
+                    var hidden = wrap.classList.toggle('hide-past');
                     btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
                     btn.innerHTML = hidden ? btn.dataset.show : btn.dataset.hide;
                 });
             });
 
-            // Strip tanggal: tanggal terpilih langsung terlihat, panah untuk geser.
-            var strip = document.querySelector('.date-strip');
+            var strip = document.querySelector('.c-date-strip');
             if (strip) {
                 var active = strip.querySelector('a.active');
-                if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - 8;
-                document.querySelectorAll('.date-arrow').forEach(function (arrow) {
+                if (active) strip.scrollLeft = Math.max(0, active.offsetLeft - strip.offsetLeft - 12);
+                document.querySelectorAll('.c-date-arrow').forEach(function (arrow) {
                     arrow.addEventListener('click', function () {
                         var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                        strip.scrollBy({ left: Number(arrow.dataset.scroll) * strip.clientWidth * 0.8, behavior: calm ? 'auto' : 'smooth' });
+                        strip.scrollBy({ left: Number(arrow.dataset.scroll) * strip.clientWidth * 0.75, behavior: calm ? 'auto' : 'smooth' });
                     });
                 });
             }

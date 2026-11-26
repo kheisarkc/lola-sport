@@ -1,191 +1,139 @@
 # Panduan Tampilan Lola Sport
 
-Dokumen ini menjadi satu-satunya acuan tampilan untuk `public/css/app.css` dan `resources/views/`. Fokus utamanya halaman publik yang dibuka pelanggan dari handphone. Pola pemesanan mengadaptasi situs booking lapangan pada umumnya; warna, aset, dan aturan bisnis tetap milik Lola Sport.
+Dokumen ini menjadi acuan tampilan untuk `public/css/app.css` dan `resources/views/`. Fokus Tahap 1 adalah 4 halaman pelanggan (`/`, `/pesan`, `/reservasi/{kode}`, `/cek`) yang dibuka mobile-first dari handphone. Gaya pelanggan terisolasi penuh pada `body.is-customer` sehingga halaman `/masuk`, `/pegawai/*`, dan `/pemilik/*` tetap memakai token panel lama sampai tahap redesign berikutnya.
 
 Setiap ketentuan diberi salah satu label berikut:
 
 - **SEKARANG**: sudah diterapkan di kode saat dokumen ini diperbarui.
-- **TARGET**: arah perbaikan yang disepakati untuk dikerjakan; belum tentu sudah diterapkan.
+- **TARGET**: arah perbaikan untuk tahap berikutnya; belum diterapkan.
 - **TERBUKA**: belum diputuskan. Jangan ditebak saat implementasi.
 
 Dokumen ini bukan laporan UAT dan bukan bukti persetujuan pemilik usaha.
 
 ## 1. Prinsip
 
-1. **Foto venue asli.** Hero dan kartu lapangan memakai foto Lola Sport, bukan ilustrasi atau foto stok.
-2. **Jadwal adalah tugas utama.** Hero memberi konteks secukupnya; jadwal harus cepat terlihat.
-3. **Mobile lebih dulu.** Lebar 320–430 px menjadi acuan desain. Halaman tidak boleh bergulir horizontal, kecuali strip tanggal yang memang dapat digeser.
-4. **Status tidak bergantung pada warna.** Setiap status slot dan booking punya teks atau pola.
-5. **Satu tombol utama per layar.** Tombol merah hanya untuk langkah berikutnya; aksi lain memakai `btn-outline`.
-6. **Tanpa dekorasi yang menyaingi jadwal.** Tidak ada carousel, animasi latar, gradien warna-warni, atau emoji sebagai ikon.
+1. **Foto venue asli.** Hero dan kartu lapangan memakai foto Lola Sport di `public/images/`, bukan ilustrasi atau foto stok.
+2. **Jadwal adalah tugas utama.** Hero gelap menyatu dengan strip tanggal agar jadwal langsung terlihat tanpa guliran panjang.
+3. **Mobile lebih dulu.** Lebar `320` sampai `430 px` menjadi acuan utama, dengan state tengah tablet (`600` sampai `859 px`) dan adaptasi desktop (`>= 860 px`). Halaman tidak boleh bergulir horizontal, kecuali strip tanggal yang memang dapat digeser.
+4. **Status tidak bergantung pada warna.** Setiap status slot, status booking, dan status pembayaran selalu disertai teks, pola garis, atau titik/ikon.
+5. **Satu tombol utama per layar.** Aksi lanjutan memakai warna utama (`--c-slate`) atau aksen hijau turf (`--c-turf`) saat slot terpilih; aksi sekunder memakai `.c-btn-outline`.
+6. **Tanpa dekorasi yang menyaingi jadwal.** Tidak ada carousel, animasi latar, gradien warna-warni, atau emoji sebagai ikon UI; seluruh ikon memakai komponen SVG inline `<x-icon />`.
 
 ## 2. Token
 
-### SEKARANG
+### SEKARANG: Halaman Pelanggan (`body.is-customer`, palet Court Slate & Turf)
 
 | Token | Nilai | Peran |
 | --- | --- | --- |
-| `--brand` | `#c8414f` | Tombol utama, tanggal aktif, slot terpilih |
-| `--brand-dark` | `#a8323f` | Hover tombol utama, teks slot terpilih |
-| `--brand-soft` / `--brand-line` | `#fbecee` / `#f1c7cc` | Latar dan garis aksen merah |
-| `--navy` | `#2f4a6b` | Judul, teks slot, filter aktif |
-| `--navy-dark` | `#1f3550` | Footer, gradasi hero |
-| `--success` | `#1e7b4f` | Status lunas atau berhasil |
-| `--danger` | `#b42335` | Error dan penolakan, selalu disertai teks |
-| `--amber` | `#8a5a00` | Peringatan |
-| `--ink` / `--body` / `--muted` | `#1f2933` / `#4b5563` / `#6b7280` | Teks utama, isi, keterangan |
-| `--faint` | `#9ca3af` | Hanya untuk elemen nonteks atau teks nonaktif |
-| `--line` | `#e6e8eb` | Garis kartu |
-| `--bg` / `--card` / `--surface` | `#fafafa` / `#ffffff` / `#f3f4f6` | Latar halaman, kartu, bidang redup |
-| `--radius` / `--radius-lg` | `8px` / `12px` | Kontrol dan kartu |
-| `--topbar-h` | `60px` | Tinggi topbar, offset elemen sticky dan anchor |
+| `--c-slate-deep` | `#0F1D30` | Kanvas atas hero, sticky topbar saat scroll, bar pilihan melayang |
+| `--c-slate` / `--c-slate-hover` | `#1E3A5F` / `#162C49` | Tombol utama, filter aktif, fokus keyboard, tanggal terpilih kalender |
+| `--c-slate-soft` / `--c-slate-border` | `#EBF1F8` / `#5B7FA8` | Latar & garis badge `DP diterima`, kotak `Pesanan kamu`, hover slot |
+| `--c-turf` / `--c-turf-hover` | `#146C43` / `#0F5132` | Slot terpilih, tombol `Lanjut`, status tersedia/terkonfirmasi/lunas |
+| `--c-turf-soft` / `--c-turf-border` | `#E8F6EE` / `#3B8C63` | Latar & garis badge `Lunas`, opsi pembayaran terpilih, alert sukses |
+| `--c-amber` / `--c-amber-soft` / `--c-amber-border` | `#8A4B00` / `#FEF4E5` / `#B5721C` | Hitung mundur batas waktu, status menunggu pembayaran/verifikasi, tag demo QRIS |
+| `--c-danger` / `--c-danger-soft` / `--c-danger-border` | `#B42318` / `#FEECEB` / `#C94A40` | Error validasi, badge `Belum bayar`, penolakan, konfirmasi batal |
+| `--c-ink` / `--c-body` / `--c-muted` | `#101828` / `#475467` / `#556274` | Teks utama, isi, label keterangan & placeholder (semua >= 5.6:1) |
+| `--c-bg` / `--c-card` / `--c-surface` | `#F2F5F8` / `#FFFFFF` / `#F4F7FA` | Latar halaman/sheet abu lembut, kartu putih, permukaan slot kosong |
+| `--c-line-card` / `--c-line-ctrl` / `--c-line-slot` | `#D0D8E2` / `#7A8A9E` / `#8594A6` | Garis kartu datar, border input (>= 3.5:1), border tombol outline (>= 3.1:1) |
+| `--c-r-sm` / `--c-r-md` / `--c-r-lg` / `--c-r-pill` | `10px` / `14px` / `20px` / `999px` | Skala 4 tingkat border radius konsisten |
 
-Setiap warna status punya pasangan `-soft` (latar) dan `-line` (garis). Huruf memakai **Rubik** dengan cadangan `system-ui`. Lebar isi maksimum `1120px`.
+Tipografi pelanggan memakai **Plus Jakarta Sans** dengan `font-variant-numeric: tabular-nums` (`.tnum`) untuk seluruh jam, tanggal, dan nominal Rupiah; monospace hanya dipakai pada kode booking `.code-box` (`LS-XXXXXX`). Lebar konten maksimum `1080px`.
 
-Breakpoint yang dipakai: `360px` (slot jadi dua kolom di bawahnya), `420px` (header publik dipadatkan), `520px` (bar pilihan dua baris), `760px` (kartu lapangan dan langkah tampil berdampingan), dan `860px` (ringkasan booking di samping formulir).
+Breakpoint pelanggan: `< 360px` (slot 2 kolom, header dipadatkan), `< 520px` (bar pilihan 2 baris), `600` sampai `859px` (tablet: slot 4 kolom, lebar baca `/pesan` dan `/reservasi` `640px`), dan `>= 860px` (desktop: kartu lapangan 2 kolom terbuka semua, slot 5 kolom, `/pesan` dan `/reservasi` 2 kolom).
 
-### TARGET
+### SEKARANG: Panel Masuk, Pegawai, dan Pemilik (Tahap Berikutnya)
 
-- Teks informatif minimal memakai `--muted` (`#6b7280`, kontras sekitar 4,8:1 di atas putih). `--faint` tidak dipakai untuk teks yang dibaca pelanggan.
-- Skala jarak: 4, 8, 12, 16, 24, 32, 48 px. Jarak 8–12 px dalam satu kelompok, 16–24 px antarisi kartu, 32–48 px antarseksi.
-- Body dan input 16 px; label penting dan rentang jam minimal 14 px; caption 12 px hanya untuk metadata yang tidak menentukan keputusan.
-- Kontrol penting punya area sentuh minimal 44 × 44 px. **SEKARANG** sudah berlaku untuk menu, chip, panah tanggal, tautan Ubah jam, dan tautan staf.
-- **SEKARANG:** pengguna dengan `prefers-reduced-motion: reduce` tidak mendapat scroll halus dan transisi.
-- Transisi ringan sekitar 150 ms dan menghormati `prefers-reduced-motion`.
+Halaman `/masuk`, `/pegawai/*`, dan `/pemilik/*` tetap memakai token `:root` lama (`--brand: #c8414f`, `--navy: #2f4a6b`, huruf **Rubik**, `--topbar-h: 60px`) hingga tahap redesign masing-masing dimulai.
 
-## 3. Struktur halaman
+## 3. Struktur Halaman Pelanggan
 
-**SEKARANG: jadwal (`/`):** header → hero foto → langkah pesan → judul dan filter olahraga → panel tanggal dan legenda (sticky) → kartu lapangan → cara pesan → footer. Bar pilihan muncul di bawah layar setelah slot dipilih.
+**SEKARANG: jadwal (`/`):** sticky topbar transparan-ke-frosted -> kanvas hero gelap dengan foto venue + strip tanggal 30 hari + tombol dialog `Kalender` -> sheet abu lembut `#F2F5F8` melengkung -> `Pesanan kamu` (bila ada) -> filter olahraga & tanggal + `WIB` -> kartu lapangan putih (accordion di HP/tablet, 2 kolom terbuka di desktop) dengan segmented filter `Semua / Siang / Malam` & grid slot `60 Menit` -> kartu `Cara pesan & aturan DP` langsung terlihat -> footer. Bar pilihan melayang `#select-bar` muncul di bawah saat slot dipilih.
 
-**SEKARANG: data dan bayar (`/pesan`):** langkah 2 → ringkasan dengan foto dan tautan Ubah jam → data pemesan → pilihan DP atau lunas → Pesan dan bayar.
+**SEKARANG: data dan bayar (`/pesan`):** sticky topbar -> sub-hero gelap + `Kembali ke jadwal` -> stepper 3 langkah -> kartu ringkasan pesanan + tautan `Ubah jam` -> form data pemesan (validasi inline Bahasa Indonesia) + kartu radio DP/lunas -> rincian `Total sewa`, `Sisa pembayaran`, `Bayar sekarang` + tombol `Pesan dan bayar` -> footer.
 
-**SEKARANG: kirim bukti (`/reservasi/{kode}`):** langkah 3 → kode booking → hitung mundur waktu tahan → nominal sesuai pilihan → QRIS simulasi → unggah bukti.
+**SEKARANG: kirim bukti & tiket (`/reservasi/{kode}`):** sticky topbar -> sub-hero gelap -> stepper (saat pending) -> kartu E-Ticket menyatu di HP (2 kolom di desktop) dengan garis sobekan perforasi: status booking + badge pembayaran semantik (`Belum bayar` / `DP diterima` / `Lunas`), kode booking + `Salin`, strip langkah berikutnya + hitung mundur -> nominal + `Salin nominal` + kartu QRIS `Simulasi demo` + dropzone unggah bukti dengan pratinjau thumbnail foto -> detail pesanan, riwayat pembayaran, tombol `.ics` `Simpan ke kalender` (saat confirmed), konfirmasi batal in-app (`Escape` didukung), atau tautan WhatsApp.
 
-**SEKARANG: cek reservasi (`/cek`):** kode booking dan nomor WhatsApp, lalu Lihat reservasi. Pelanggan tidak perlu akun.
+**SEKARANG: cek reservasi (`/cek`):** sticky topbar -> sub-hero gelap -> kartu form kode booking (auto-uppercase) + nomor WhatsApp dengan validasi inline Bahasa Indonesia -> tombol `Lihat reservasi`.
 
-**TARGET:** urutan dipertahankan. Hero dan panel tanggal diringkas di HP agar jadwal lebih cepat terlihat.
-
-## 4. Komponen
+## 4. Komponen Pelanggan
 
 | Komponen | Kelas / berkas |
 | --- | --- |
-| Header | `.topbar`, `.topbar-public`, `layouts/app.blade.php` |
-| Footer | `.footer`, `.footer-brand`, `.staff-link` |
-| Hero | `.hero`, `.hero-photo`, `.hero-meta` |
-| Langkah pesan | `<x-booking-steps :current="n" />` |
-| Filter dan tanggal | `.chips`, `.picker`, `.date-scroller` |
-| Kartu lapangan | `.court-card`, `.court-photo`, `.court-body` |
-| Slot | `.slot` dengan status di bawah |
-| Bar pilihan | `.select-bar` |
-| Pilihan bayar | `.pay-choice`, `.pay-option` |
-| QRIS | `.qris-box` |
+| Sticky Header & Footer | `.c-topbar`, `.c-footer`, `layouts/app.blade.php` |
+| Ikon SVG Inline | `<x-icon name="..." />`, `components/icon.blade.php` |
+| Hero & Strip Tanggal | `.c-top-canvas`, `.c-hero`, `.c-date-strip`, `schedule/index.blade.php` |
+| Dialog Kalender 30 Hari | `#c-cal-modal`, `.c-cal-dialog`, `schedule/index.blade.php` |
+| Langkah Pesan | `.c-stepper`, `components/booking-steps.blade.php` |
+| Filter & Kartu Lapangan | `.c-pills`, `.c-court`, `.c-period-tabs`, `schedule/index.blade.php` |
+| Slot Jam | `.c-slot`, `.c-slot-open`, `.c-slot-dur`, `schedule/index.blade.php` |
+| Bar Pilihan Melayang | `#select-bar`, `.c-float-bar`, `schedule/index.blade.php` |
+| Pilihan Bayar & QRIS | `.c-pay-choice`, `.c-pay-opt`, `.c-qris`, `reservations/*.blade.php` |
+| Konfirmasi Batal In-App | `#cancel-confirm-box`, `.c-cancel-confirm`, `reservations/show.blade.php` |
 
-### Header dan footer
+### Header dan Kalender 30 Hari
 
-- **SEKARANG:** logo, "Lola Sport", tautan Jadwal dan Cek pesanan. Tautan "Masuk pegawai" hanya ada di footer. Di bawah 420 px logo dan nama merek mengecil sehingga kedua menu tetap utuh pada 320 px.
-- **TARGET:** pada 320 px seluruh label menu tetap utuh; subjudul merek boleh disembunyikan lebih dulu. Menu aktif ditandai dengan teks tebal dan garis, bukan warna saja.
-- **SEKARANG:** tidak ada banner demo. Halaman masuk menampilkan akun demo pegawai dan pemilik beserta kata sandinya; kotak QRIS tetap menyebut bahwa pembayaran masih simulasi.
+- **SEKARANG:** topbar menempel di atas (`position: fixed`), transparan di atas foto hero `/` lalu berubah frosted `#0F1D30` (`backdrop-filter: blur(12px)`) saat scroll. Tautan `Masuk pegawai` hanya di footer.
+- **SEKARANG:** strip tanggal 30 hari dilengkapi fade kanan di HP, panah geser di desktop, dan tombol `Kalender` yang membuka dialog kalender 30 hari sesuai batas KF-26 (menutup lewat `×`, klik backdrop, atau `Escape` dengan pemulihan fokus). Ganti tanggal tidak lagi melompat ke `#pilih-lapangan`.
 
-### Hero
+### Kartu Lapangan dan Slot
 
-- **SEKARANG:** foto venue, judul, lokasi, jam buka, cabang olahraga, harga mulai, dan satu tombol Lihat jadwal.
-- **TARGET:** tinggi awal sekitar 260–320 px di HP, boleh tumbuh saat teks membungkus. Tombol Lihat jadwal menggulir ke judul pemilih lapangan tanpa tertutup header.
+- **SEKARANG:** di HP dan tablet, kartu lapangan dapat dibuka/tutup lewat tombol `.c-court-toggle` (seluruh header dapat diketuk) dan menampilkan jumlah jam kosong plus jam mulai terdekat (`mulai HH.MM`). Di desktop `>= 860px`, seluruh kartu terbuka permanen dan tombol accordion disembunyikan agar tidak ada tombol mati.
+- **SEKARANG:** setiap slot kosong menampilkan label `60 Menit` (`#556274`, kontras `5.77:1`) di atas rentang jam (`17.00 – 18.00`). Slot `Terisi`, `Ditutup`, dan `Lewat` tidak menampilkan `60 Menit` agar langsung kontras dengan slot yang bisa dipesan.
+- **SEKARANG:** slot dapat dioperasikan dengan `Tab`, `Enter`, dan `Space`, status `aria-pressed` sinkron dengan tampilan hijau solid + ikon centang, dan klik slot tidak berurutan menampilkan umpan balik `aria-live="polite"`.
 
-### Filter olahraga dan tanggal
+### Bar Pilihan, Formulir, dan E-Ticket
 
-- **SEKARANG:** filter Semua/Futsal/Badminton, strip tanggal dengan label "Hari ini" dan "Besok", panel tanggal sticky. Mengganti tanggal memuat ulang halaman sehingga pilihan jam lama ikut hilang.
-- **TARGET:** judul menampilkan hari dan tanggal lengkap; strip menunjukkan bahwa masih ada tanggal lain; tanggal aktif selalu terlihat. Evaluasi apakah panel tanggal perlu tetap sticky di HP bila header dan bar pilihan sudah menempel.
+- **SEKARANG:** `#select-bar` menampilkan lapangan, tanggal, durasi, rentang jam, total Rupiah, tombol batal (`×`), dan tautan `Lanjut`. Pilihan yang tersembunyi oleh filter olahraga menampilkan banner pemulihan `Lihat pilihan` / `Hapus`.
+- **SEKARANG:** seluruh formulir pelanggan memakai `novalidate` dengan validasi inline Bahasa Indonesia yang selaras dengan backend, placeholder deskriptif jujur (`Nama lengkap pemesan`, `08xxxxxxxxxx`), serta label status loading pada tombol submit (`Menyimpan pesanan...`, `Mengirim bukti...`, `Membatalkan...`, `Mencari pesanan...`).
+- **SEKARANG:** `Batalkan pesanan` memakai panel konfirmasi in-app (tanpa `window.confirm()`). Status booking dan status pembayaran tetap dua badge terpisah dengan warna semantik dan border kontras `>= 3.9:1`.
 
-### Kartu lapangan
+## 5. Jam Setelah Tengah Malam
 
-- **SEKARANG:** foto, nama, harga per jam, jumlah jam kosong, grid slot. Foto di atas pada HP, di kiri pada desktop.
-- **TARGET:** nama, harga, dan ketersediaan terbaca sebelum slot. Foto HP sekitar 120–160 px agar tidak mendominasi. Lima kolom di desktop. (SEKARANG: dua kolom di bawah 360 px dan tiga kolom di HP lain.) Bila tarif semua slot sama, harga cukup ditulis di kepala kartu.
+**SEKARANG:** jadwal memakai hari operasional (`07.00` sampai `01.00 WIB`), sehingga slot `00.00–01.00` pada tanggal operasional X disimpan sebagai `00.00` tanggal kalender X+1 (`app/Support/OperatingHours.php`). Slot `00.00–01.00` menampilkan catatan tanggal kalender (`Jum, 27 Nov`) dan `aria-label` tanggal lengkap. Ringkasan `/pesan`, `/reservasi/{kode}`, dan `#select-bar` menampilkan tanggal kalender `starts_at`.
 
-### Slot
+## 6. Foto dan Aset
 
-| Status | Kelas | SEKARANG | Bisa dipilih |
-| --- | --- | --- | --- |
-| Kosong | `.slot-available` | Putih, garis navy muda | Ya |
-| Dipilih | `.slot-available.selected` | Garis putus-putus merah dan tanda centang | Ya; klik ujung untuk melepas |
-| Terisi | `.slot-booked` | Arsiran abu-abu, teks "Terisi" | Tidak |
-| Ditutup | `.slot-blocked` | Abu-abu polos, teks "Ditutup" | Tidak |
-| Lewat | `.slot-past` | Abu-abu dengan garis putus-putus, tersembunyi secara bawaan, dapat ditampilkan lewat toggle | Tidak |
-
-**TARGET:**
-
-- Rentang jam menjadi isi utama. Label "60 menit" tidak perlu diulang di setiap slot selama semua slot berdurasi satu jam.
-- Slot terpilih memakai latar `--brand-soft`, garis merah, teks kontras, dan tanda centang. Status programatis (`aria-pressed`) harus sama dengan tampilan.
-- Slot dapat dioperasikan dengan Tab, Enter, dan Space. Fokus terlihat tanpa menggeser layout.
-- Bila jam yang diklik tidak bisa digabung dengan pilihan sebelumnya, beri umpan balik singkat, jangan hanya mengganti pilihan diam-diam.
-- Satu pesanan tetap satu lapangan dengan jam berurutan.
-
-### Bar pilihan
-
-- **SEKARANG:** lapangan, jumlah jam, rentang jam, total, Batal, dan Lanjut. Di bawah 520 px ringkasan mendapat satu baris penuh tanpa dipotong, dan Batal tetap tampil. Tanggal belum ditampilkan. Pilihan tetap aktif walaupun filter olahraga menyembunyikan kartunya.
-- **TARGET:** tampilkan lapangan, tanggal, rentang jam, durasi, dan total tanpa memotong tanggal atau jam; boleh dua baris di layar sempit. Hapus pilihan tetap tersedia di HP.
-- **TARGET:** bila pilihan berada di luar filter aktif, tampilkan pemberitahuan dekat hasil, misalnya "Pilihan aktif: Futsal Sintetis, Sel 10 Nov, 11.00–13.00", dengan aksi Lihat pilihan dan Hapus pilihan.
-- **TARGET:** perubahan ringkasan diumumkan singkat untuk pembaca layar (`aria-live="polite"`); bar tidak menutupi slot terakhir, tombol, footer, atau safe area perangkat.
-
-### Data, pembayaran, dan cek reservasi
-
-- **SEKARANG:** ringkasan pesanan dan tautan Ubah jam yang mengembalikan tanggal, lapangan, jam, dan durasi. Nama dan WhatsApp memakai `autocomplete` dan keyboard telepon. Pilihan DP atau lunas berupa kartu radio dengan nominal; pilihan itu dibawa ke langkah kirim bukti.
-- **TARGET:** istilah "Total sewa", "Bayar sekarang", dan "Sisa pembayaran" dipakai konsisten. Error tampil dekat field dan isian valid tidak hilang. Tombol kirim memberi tanda sedang diproses dan mencegah kirim ganda.
-- **TARGET:** saat cek reservasi gagal, minta pelanggan memeriksa kedua isian tanpa membuka data orang lain. Status booking dan status pembayaran tetap dua label berbeda.
-- Angka DP, waktu tahan, pembulatan, dan status pembayaran mengikuti aturan aplikasi. Dokumen ini tidak mengubahnya.
-
-## 5. Jam setelah tengah malam
-
-**SEKARANG: aturan aplikasi:** jadwal memakai **hari operasional**. Venue buka 07.00 sampai 01.00, sehingga slot 00.00–01.00 pada tanggal operasional X disimpan sebagai pukul 00.00 tanggal kalender X+1 (`app/Support/OperatingHours.php`, `slotStart()`).
-
-**SEKARANG: tampilan:** slot 00.00 di jadwal diberi label tanggal kalender (misalnya "Sab, 14 Nov") menggantikan "60 menit", dan nama aksesibelnya menyebut tanggal lengkap. Ringkasan langkah 2, halaman reservasi, verifikasi pembayaran, dan detail booking pegawai menampilkan tanggal dari `starts_at`. Tabel jadwal pegawai tetap per hari operasional dengan catatan tanggal pada baris setelah tengah malam. Cara data disimpan tidak berubah.
-
-**TARGET:** bar pilihan ikut menampilkan tanggal (lihat bagian Bar pilihan).
-
-## 6. Foto dan aset
-
-- Logo dan foto disimpan sebagai WebP di `public/images/`.
-- Pemetaan nama lapangan ke foto ada di `config/lola.php` (`court_photos`), dengan cadangan per cabang olahraga (`sport_photos`). Bila keduanya tidak cocok, `Court::photoUrl()` memakai `images/hero.webp`.
-- Setiap `<img>` punya `width`/`height` atau rasio tetap agar layout tidak bergeser, serta `alt` yang menyebut lapangan.
+- Logo dan foto venue disimpan sebagai WebP di `public/images/` dan dipetakan lewat `config/lola.php`.
+- Setiap `<img>` memiliki atribut `width` dan `height`; hero memakai `fetchpriority="high"` tanpa `loading="lazy"`.
 - Foto dan logo merek lain tidak dipakai dan tidak di-hotlink.
 
-## 7. Bahasa dan format
+## 7. Bahasa dan Format
 
-- Bahasa Indonesia yang ringkas. Istilah tetap: "lapangan", "jam", "reservasi", "kode booking", "total sewa", "bayar sekarang", "sisa pembayaran".
-- Rupiah: `Rp35.000`. Rentang jam: `11.00–13.00 WIB`. Ringkasan memakai tanggal lengkap.
-- Harga, nama lapangan, dan jumlah slot selalu dari data aplikasi, tidak ditulis langsung di template.
-- Hindari kalimat promosi umum seperti "pengalaman terbaik" tanpa informasi nyata.
+- Bahasa Indonesia ringkas, tanpa em dash (`—`) dan tanpa kalimat promosi kosong.
+- Istilah tetap: `lapangan`, `jam`, `reservasi`, `kode booking`, `total sewa`, `bayar sekarang`, `sisa pembayaran`.
+- Format Rupiah `Rp35.000`, rentang jam ringkasan `11.00–13.00 WIB`, dan rentang slot `17.00 – 18.00`.
 
-## 8. Aksesibilitas dan umpan balik
+## 8. Aksesibilitas dan Umpan Balik
 
-- Kontras teks biasa minimal 4,5:1 dan teks besar 3:1, termasuk indikator fokus.
-- Label selalu terlihat, bukan placeholder saja. Urutan fokus mengikuti urutan baca.
-- Hasil kosong menjelaskan penyebabnya (filter atau tanggal penuh) dan memberi langkah berikutnya, misalnya "Lihat besok".
-- Bila jam sudah diambil orang lain saat dikirim, pelanggan dikembalikan ke jadwal dengan pesan. Server tetap menjadi sumber kebenaran.
+- Kontras teks pelanggan diverifikasi lewat `contrast-check.py` (`5.66:1` sampai `17.75:1`; piksel terterang hero `8.92:1`). Border input, badge status, tombol outline, dan fokus keyboard memenuhi `>= 3:1`.
+- Kontrol interaktif memiliki target sentuh `>= 44×44 px`, `cursor: pointer`, label terlihat, dan menghormati `prefers-reduced-motion: reduce`.
+- Hasil kosong, loading, dan error selalu menjelaskan kondisi dan langkah berikutnya.
 
-## 9. Keputusan terbuka
+## 9. Keputusan Terbuka & Tahap Berikutnya
 
-- **Warna dan huruf.** Merah dan navy diambil dari logo dan venue. Penyesuaian palet dan huruf belum diputuskan.
-- **Logo.** `logo.webp` masih hasil potong foto; versi vektor dari pemilik belum ada.
-- **Pesanan lintas lapangan.** Saat ini tidak didukung dan tidak direncanakan tanpa keputusan baru.
-- **Kalender untuk tanggal jauh.** Belum dibutuhkan; jangan ditambahkan otomatis.
+- **Tahap 2 (TARGET):** audit dan redesign halaman pegawai (`/pegawai/*`) agar selaras dengan palet Court Slate & Turf sambil memprioritaskan kecepatan verifikasi bukti, walk-in, check-in, dan tutup slot di HP.
+- **Tahap 3 (TARGET):** audit dan redesign halaman pemilik (`/pemilik/*`) serta halaman masuk (`/masuk`).
+- **Logo (TERBUKA):** `logo.webp` masih hasil potong foto; versi vektor dari pemilik belum ada.
+- **Pesanan lintas lapangan (TERBUKA):** saat ini tidak didukung.
 
-## 10. Checklist pemeriksaan
+## 10. Checklist Pemeriksaan Tahap 1 (Pelanggan)
 
-Checkbox kosong berarti belum diperiksa, bukan gagal.
+Checkbox tercentang berarti sudah diperiksa lewat browser Playwright (6 lebar: `320, 390, 640, 768, 1024, 1280 px`), `contrast-check.py`, Pest (`80` tes), dan E2E (`4` tes). Checkbox kosong berarti belum diperiksa.
 
-- [ ] Pada 320 × 640 dan 390 × 844, logo dan menu utuh, tanpa scroll horizontal.
-- [ ] Hero terbaca dan jadwal dapat dicapai tanpa guliran panjang.
-- [ ] Filter, tanggal aktif, dan status slot terbaca lewat teks atau bentuk, bukan warna saja.
-- [ ] Pilih dua jam berurutan: tanda, durasi, rentang, dan total konsisten.
-- [ ] Pilih Futsal lalu filter Badminton: pilihan tetap jelas, dapat ditemukan dan dihapus.
-- [ ] Ganti tanggal: tidak ada pilihan atau URL yang membawa tanggal lama.
-- [ ] Bar pilihan menampilkan lapangan, tanggal, jam, durasi, dan total tanpa terpotong pada 320 px.
-- [ ] Slot 00.00–01.00 menampilkan tanggal kalender yang benar di semua halaman.
-- [ ] Ubah jam mengembalikan pilihan yang sama.
-- [ ] Slot dapat dioperasikan dengan keyboard dan perubahan pilihan diumumkan.
-- [ ] Tidak ada isi yang tertutup bar sticky, safe area, atau keyboard layar.
-- [ ] Validasi formulir, pilihan DP/lunas, tombol sibuk, dan hasil kosong sudah diperiksa.
-- [ ] Kontras teks dan kontrol diperiksa dengan alat, bukan hanya dari screenshot.
-- [ ] Desktop 1280 × 800 tetap rapi; halaman pegawai dan pemilik tidak rusak oleh perubahan gaya bersama.
-
-Pemeriksaan lewat viewport browser bukan pengujian oleh pelanggan. Pengujian di handphone fisik, pembaca layar, dan UAT pemilik dicatat terpisah bila benar-benar dilakukan.
+- [x] Pada `320`, `390`, `640`, `768`, `1024`, dan `1280 px`, logo dan menu utuh tanpa scroll horizontal.
+- [x] Hero terbaca (`8.92:1` worst-case) dan jadwal langsung terlihat bersama strip tanggal + dialog kalender 30 hari.
+- [x] Filter, tanggal aktif, status slot, dan status pembayaran terbaca lewat teks/pola, bukan warna saja.
+- [x] Pilih dua jam berurutan: tanda centang, durasi, rentang, dan total konsisten di `#select-bar`.
+- [x] Pilih Futsal lalu filter Badminton: banner pilihan aktif tampil dengan aksi `Lihat pilihan` dan `Hapus`.
+- [x] Ganti tanggal lewat strip atau dialog kalender: pilihan lama bersih dan strip tidak loncat melewati header.
+- [x] Bar pilihan menampilkan lapangan, tanggal, jam, durasi, dan total tanpa terpotong pada `320 px`.
+- [x] Slot `00.00–01.00` menampilkan tanggal kalender yang benar di semua halaman.
+- [x] `Ubah jam` mengembalikan pilihan yang sama ke jadwal.
+- [x] Slot, dialog kalender, dan konfirmasi batal dapat dioperasikan dengan keyboard (`Tab`, `Enter`, `Space`, `Escape`).
+- [x] Tidak ada isi yang tertutup sticky topbar atau `#select-bar` pada viewport browser.
+- [x] Validasi formulir Bahasa Indonesia, pilihan DP/lunas, teks tombol loading, dan hasil kosong sudah diperiksa.
+- [x] Kontras teks dan batas kontrol diperiksa dengan `contrast-check.py`, bukan hanya dari screenshot.
+- [x] Desktop `1280 px` rapi; halaman pegawai dan pemilik tetap lulus seluruh tes tanpa kerusakan gaya bersama.
+- [ ] Pengujian langsung di handphone fisik (iOS Safari / Android Chrome) termasuk keyboard layar.
+- [ ] Pengujian langsung dengan pembaca layar (screen reader).
+- [ ] Pengukuran Core Web Vitals lapangan (LCP, INP, CLS) dan UAT pemilik usaha.

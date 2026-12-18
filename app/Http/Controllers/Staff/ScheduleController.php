@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Services\HoldExpiry;
+use App\Services\ScheduleBoard;
 use App\Support\OperatingHours;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
@@ -16,12 +17,12 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * UC-06: layar "Hari ini" pegawai. Pesanan satu tanggal dalam bentuk kartu,
- * plus pencarian pesanan lewat kode, nama, atau nomor WhatsApp.
+ * UC-06: layar "Hari ini" pegawai. Menampilkan papan lapangan dan antrean pesanan
+ * satu tanggal, plus pencarian pesanan lewat kode, nama, atau nomor WhatsApp.
  */
 class ScheduleController extends Controller
 {
-    public function index(Request $request, HoldExpiry $holds): View
+    public function index(Request $request, HoldExpiry $holds, ScheduleBoard $scheduleBoard): View
     {
         $data = $request->validate([
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
@@ -33,17 +34,21 @@ class ScheduleController extends Controller
         $search = trim((string) ($data['cari'] ?? ''));
         $holds->expireStale();
 
+        $bookings = Booking::query()
+            ->with('court', 'payments')
+            ->whereDate('play_date', $date)
+            ->orderBy('starts_at')
+            ->get();
+
         return view('staff.schedule', [
             'date' => $date,
             'today' => OperatingHours::today(),
             'search' => $search,
             'results' => $search === '' ? null : $this->search($search),
             'waiting' => Payment::waitingCount(),
-            'bookings' => Booking::query()
-                ->with('court', 'payments')
-                ->whereDate('play_date', $date)
-                ->orderBy('starts_at')
-                ->get(),
+            'bookings' => $bookings,
+            'bookingsById' => $bookings->keyBy('id'),
+            'board' => $search === '' ? $scheduleBoard->forDate($date) : collect(),
         ]);
     }
 

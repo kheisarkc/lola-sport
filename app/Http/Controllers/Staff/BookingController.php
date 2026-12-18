@@ -35,6 +35,7 @@ class BookingController extends Controller
         $data = $request->validate([
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
             'lapangan' => ['nullable', 'integer'],
+            'jam' => ['nullable', 'integer', 'min:0', 'max:23'],
         ]);
         $date = isset($data['tanggal'])
             ? CarbonImmutable::parse($data['tanggal'])->startOfDay()
@@ -47,6 +48,7 @@ class BookingController extends Controller
             'today' => OperatingHours::today(),
             'courts' => $rows->pluck('court'),
             'row' => $row,
+            'initialHour' => (string) old('hour', $data['jam'] ?? ''),
         ]);
     }
 

@@ -11,6 +11,7 @@ use App\Services\HoldExpiry;
 use App\Services\PaymentService;
 use App\Services\ReservationService;
 use App\Services\ScheduleBoard;
+use App\Support\BookingAccess;
 use App\Support\OperatingHours;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
@@ -23,12 +24,11 @@ use Illuminate\View\View;
  * Alur pelanggan tanpa akun: pesan (UC-02), cek status (UC-04), kirim bukti (UC-03).
  *
  * Pelanggan boleh membuka detail reservasi bila baru saja memesan atau sudah
- * memasukkan kode booking + nomor WhatsApp yang cocok. Hak akses itu disimpan di session.
+ * memasukkan kode booking + nomor WhatsApp yang cocok. Hak akses itu disimpan di
+ * session dan cookie terenkripsi, lihat BookingAccess.
  */
 class ReservationController extends Controller
 {
-    public const ACCESS_KEY = 'reservasi_saya';
-
     /** Pilihan bayar (dp/lunas) per kode booking, dipakai di langkah kirim bukti. */
     private const PLAN_KEY = 'rencana_bayar';
 
@@ -75,9 +75,15 @@ class ReservationController extends Controller
             ->with('success', 'Reservasi tersimpan. Simpan kode booking '.$booking->code.'.');
     }
 
-    public function lookupForm(): View
+    public function lookupForm(Request $request): View
     {
-        return view('reservations.lookup');
+        $code = strtoupper(trim((string) $request->query('kode', '')));
+
+        return view('reservations.lookup', [
+            // Tautan dari pesan WhatsApp "simpan kode" mengisi kode booking lebih dulu.
+            'prefillCode' => preg_match('/^LS-[A-Z0-9]{4,8}$/', $code) === 1 ? $code : '',
+            'myBookings' => BookingAccess::openBookings($request),
+        ]);
     }
 
     public function lookup(Request $request): RedirectResponse
@@ -152,13 +158,11 @@ class ReservationController extends Controller
 
     private function grantAccess(Request $request, Booking $booking): void
     {
-        $codes = $request->session()->get(self::ACCESS_KEY, []);
-        $request->session()->put(self::ACCESS_KEY, array_values(array_unique([...$codes, $booking->code])));
+        BookingAccess::grant($request, $booking);
     }
 
     private function hasAccess(Request $request, Booking $booking): bool
     {
-        return ! $booking->isBlock()
-            && in_array($booking->code, $request->session()->get(self::ACCESS_KEY, []), true);
+        return BookingAccess::allows($request, $booking);
     }
 }

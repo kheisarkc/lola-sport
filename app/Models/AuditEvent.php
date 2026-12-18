@@ -26,6 +26,12 @@ class AuditEvent extends Model
         'cancelled' => 'Dibatalkan',
         'checked_in' => 'Pelanggan hadir',
         'no_show' => 'Pelanggan tidak hadir',
+        'account_created' => 'Akun penjaga dibuat',
+        'account_updated' => 'Data akun diubah',
+        'account_password_reset' => 'Kata sandi direset',
+        'account_deactivated' => 'Akun dinonaktifkan',
+        'account_activated' => 'Akun diaktifkan lagi',
+        'account_password_changed' => 'Kata sandi diganti sendiri',
     ];
 
     public $timestamps = false;

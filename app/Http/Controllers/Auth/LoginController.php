@@ -30,10 +30,19 @@ class LoginController extends Controller
         if (! Auth::attempt($credentials)) {
             return back()->onlyInput('email')->withErrors(['email' => 'Email atau kata sandi salah.']);
         }
-        $request->session()->regenerate();
-
         /** @var User $user */
         $user = $request->user();
+        if (! $user->active) {
+            Auth::logout();
+
+            return back()->onlyInput('email')->withErrors(['email' => 'Akun ini sudah dinonaktifkan. Hubungi pemilik Lola Sport.']);
+        }
+        $request->session()->regenerate();
+
+        if ($user->must_change_password) {
+            return redirect()->route('account.edit')
+                ->with('warning', 'Kamu masuk dengan kata sandi sementara. Buat kata sandi baru dulu.');
+        }
 
         return redirect()->intended($user->homeUrl());
     }

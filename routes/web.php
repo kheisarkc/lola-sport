@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Owner\AccountController as OwnerAccountController;
 use App\Http\Controllers\Owner\CourtController;
 use App\Http\Controllers\Owner\RevenueController;
 use App\Http\Controllers\Owner\SettingController;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 // Booking dicari lewat kode LS-XXXXXX (Booking::getRouteKeyName); id numerik lain dibatasi agar input asal jadi 404.
 Route::pattern('payment', '[0-9]+');
 Route::pattern('court', '[0-9]+');
+Route::pattern('user', '[0-9]+');
 
 /*
 | Pelanggan: tanpa akun (KF-01 sampai KF-06)
@@ -72,4 +75,18 @@ Route::prefix('pemilik')->name('owner.')->middleware(['auth', 'can:owner'])->gro
     Route::post('/lapangan', [CourtController::class, 'store'])->name('courts.store');
     Route::put('/lapangan/{court}', [CourtController::class, 'update'])->name('courts.update');
     Route::put('/pengaturan', [SettingController::class, 'update'])->name('settings.update');
+    Route::get('/akun', [OwnerAccountController::class, 'index'])->name('accounts.index');        // kelola akun penjaga
+    Route::post('/akun', [OwnerAccountController::class, 'store'])->name('accounts.store');
+    Route::put('/akun/{user}', [OwnerAccountController::class, 'update'])->name('accounts.update');
+    Route::post('/akun/{user}/reset-sandi', [OwnerAccountController::class, 'resetPassword'])->name('accounts.reset');
+    Route::post('/akun/{user}/status', [OwnerAccountController::class, 'toggleActive'])->name('accounts.toggle');
+});
+
+/*
+| Akun saya (pegawai dan pemilik)
+*/
+Route::middleware('auth')->group(function () {
+    Route::get('/akun', [AccountController::class, 'edit'])->name('account.edit');
+    Route::put('/akun', [AccountController::class, 'update'])->name('account.update');
+    Route::put('/akun/kata-sandi', [AccountController::class, 'updatePassword'])->name('account.password');
 });

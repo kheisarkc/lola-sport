@@ -113,16 +113,16 @@ final class ReportPeriod
         return $this->key === 'hari-ini' ? 'kemarin' : self::range($this->previousFrom, $this->previousTo);
     }
 
-    /** "10 Nov 2026", "1–9 Nov 2026", "28 Okt – 3 Nov 2026". */
+    /** "10 Nov 2026", "1 - 9 Nov 2026", "28 Okt - 3 Nov 2026". */
     public static function range(CarbonImmutable $from, CarbonImmutable $to): string
     {
         $f = fn (CarbonImmutable $d, string $format) => $d->locale('id')->translatedFormat($format);
 
         return match (true) {
             $from->isSameDay($to) => $f($to, 'j M Y'),
-            $from->isSameMonth($to) => $from->day.'–'.$f($to, 'j M Y'),
-            $from->isSameYear($to) => $f($from, 'j M').' – '.$f($to, 'j M Y'),
-            default => $f($from, 'j M Y').' – '.$f($to, 'j M Y'),
+            $from->isSameMonth($to) => $from->day.' - '.$f($to, 'j M Y'),
+            $from->isSameYear($to) => $f($from, 'j M').' - '.$f($to, 'j M Y'),
+            default => $f($from, 'j M Y').' - '.$f($to, 'j M Y'),
         };
     }
 }

@@ -28,6 +28,14 @@ if (! function_exists('jam')) {
     }
 }
 
+if (! function_exists('rentang_jam')) {
+    /** "18.00 - 19.00": tanda hubung biasa berspasi, seperti tulisan di papan jadwal. */
+    function rentang_jam(CarbonInterface $start, CarbonInterface $end): string
+    {
+        return jam($start).' - '.jam($end);
+    }
+}
+
 if (! function_exists('tanggal')) {
     function tanggal(CarbonInterface $date): string
     {

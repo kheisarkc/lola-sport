@@ -1,6 +1,14 @@
 @extends('layouts.app', ['title' => 'Cek pesanan'])
 
-{{-- UC-04: cek status memakai kode booking + nomor WhatsApp (KF-05). --}}
+{{-- UC-04: cek status memakai kode booking + nomor WhatsApp (KF-05), plus jalan keluar saat lupa kode. --}}
+@php
+    $forgotWhatsApp = 'https://wa.me/'.config('lola.whatsapp').'?text='.rawurlencode(
+        "Halo Lola Sport, saya lupa kode booking.
+Atas nama: 
+Main tanggal: 
+Lapangan: "
+    );
+@endphp
 @section('hero')
     <div class="c-sub-hero c-sub-hero-narrow">
         <h1>Cek pesanan</h1>
@@ -10,6 +18,9 @@
 
 @section('content')
     <div class="c-narrow">
+        <x-my-bookings :bookings="$myBookings" title="Pesanan di perangkat ini"
+                       note="Tersimpan di browser ini, jadi bisa langsung dibuka tanpa kode." />
+
         <section class="c-panel">
             <div class="c-panel-sec">
                 @if ($errors->any())
@@ -23,7 +34,7 @@
                     @csrf
                     <div @class(['c-field', 'has-error' => $errors->has('code')]) data-field="code">
                         <label for="code">Kode booking</label>
-                        <input id="code" name="code" type="text" value="{{ old('code') }}" placeholder="LS-XXXXXX" autocapitalize="characters" autocomplete="off" required aria-describedby="err-code">
+                        <input id="code" name="code" type="text" value="{{ old('code', $prefillCode) }}" placeholder="LS-XXXXXX" autocapitalize="characters" autocomplete="off" required aria-describedby="err-code">
                         <span class="c-field-err" id="err-code" role="alert" hidden>
                             <x-icon name="alert-circle" class="c-ico-xs" />
                             <span></span>
@@ -41,6 +52,31 @@
                 </form>
             </div>
         </section>
+
+        <details class="c-panel c-forgot" id="lupa-kode" @if ($errors->has('code')) open @endif>
+            <summary>
+                <x-icon name="info" class="c-ico-sm" />
+                <span>Lupa kode booking?</span>
+                <x-icon name="chevron-down" class="c-ico-sm c-forgot-chev" />
+            </summary>
+            <div class="c-forgot-body">
+                <ol class="c-forgot-steps">
+                    <li>
+                        <strong>Cari di WhatsApp kamu.</strong>
+                        Kalau sudah menekan "Simpan kode ke WhatsApp", cari chat berisi <em>Kode booking Lola Sport</em>.
+                    </li>
+                    <li>
+                        <strong>Chat penjaga dari nomor yang dipakai saat memesan.</strong>
+                        Sebutkan nama, tanggal main, dan lapangan. Penjaga mengirim kodenya ke nomor itu.
+                    </li>
+                </ol>
+                <a class="c-btn c-btn-wa c-btn-block" href="{{ $forgotWhatsApp }}" target="_blank" rel="noopener">
+                    <x-icon name="whatsapp" />
+                    Chat penjaga lewat WhatsApp
+                </a>
+                <p class="c-forgot-note">Demi keamanan, kode hanya dikirim ke nomor WhatsApp yang tercatat di pesanan.</p>
+            </div>
+        </details>
 
         <p class="c-lookup-foot">
             Belum punya pesanan? <a href="{{ route('schedule') }}">Lihat jadwal lapangan</a>

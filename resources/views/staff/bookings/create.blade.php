@@ -1,53 +1,60 @@
 @extends('layouts.app', ['title' => 'Pesanan baru'])
 
-{{--
-    UC-07: pesanan dari pelanggan yang datang langsung atau menelepon.
-    Pegawai mengetuk jam kosong, mengisi nama dan WA, lalu mencatat uang yang diterima saat itu.
---}}
+{{-- UC-07: pesanan pelanggan datang langsung atau telepon; tersimpan bersama uang diterima. --}}
+@php
+    $court = $row['court'] ?? null;
+    $slots = collect($row['slots'] ?? []);
+    $dateParam = $date->format('Y-m-d');
+@endphp
+
+@section('hero')
+    <section class="s-hero">
+        <div class="s-container">
+            <div class="s-hero-title">
+                <h1>Pesanan baru</h1>
+                <p>Untuk pelanggan datang langsung atau telepon. Tersimpan setelah uang diterima.</p>
+            </div>
+
+            @include('staff.partials.date-picker', ['route' => 'staff.bookings.create', 'params' => ['lapangan' => $court?->id], 'allowPast' => false])
+
+            @if ($court !== null)
+                <nav class="court-tabs s-hero-courts" aria-label="Pilih lapangan">
+                    @foreach ($courts as $c)
+                        <a href="{{ route('staff.bookings.create', ['tanggal' => $dateParam, 'lapangan' => $c->id]) }}"
+                           @class(['active' => $c->id === $court->id])
+                           @if ($c->id === $court->id) aria-current="page" @endif>{{ $c->name }}</a>
+                    @endforeach
+                </nav>
+            @endif
+        </div>
+    </section>
+@endsection
+
 @section('content')
-    @php
-        $court = $row['court'] ?? null;
-        $slots = collect($row['slots'] ?? []);
-        $dateParam = $date->format('Y-m-d');
-    @endphp
-
-    <div class="page-head">
-        <h1>Pesanan baru</h1>
-        <p>Untuk pelanggan yang datang langsung atau menelepon. Pesanan tersimpan setelah uangnya diterima.</p>
-    </div>
-
-    @include('staff.partials.date-picker', ['route' => 'staff.bookings.create', 'params' => ['lapangan' => $court?->id], 'allowPast' => false])
-
     @if ($court === null)
-        <div class="card">Belum ada lapangan yang aktif.</div>
+        <div class="card empty-state">Belum ada lapangan yang aktif.</div>
     @else
-        <nav class="court-tabs" aria-label="Pilih lapangan">
-            @foreach ($courts as $c)
-                <a href="{{ route('staff.bookings.create', ['tanggal' => $dateParam, 'lapangan' => $c->id]) }}"
-                   @class(['active' => $c->id === $court->id])
-                   @if ($c->id === $court->id) aria-current="page" @endif>{{ $c->name }}</a>
-            @endforeach
-        </nav>
-
-        <form method="POST" action="{{ route('staff.bookings.store') }}" id="walk-in" class="card">
+        <form method="POST" action="{{ route('staff.bookings.store') }}" id="walk-in" class="card s-walkin-form" novalidate>
             @csrf
             <input type="hidden" name="court_id" value="{{ $court->id }}">
             <input type="hidden" name="date" value="{{ $dateParam }}">
-            <input type="hidden" name="hour" id="hour" value="{{ old('hour') }}">
+            <input type="hidden" name="hour" id="hour" value="{{ $initialHour ?? old('hour') }}">
             <input type="hidden" name="duration" id="duration" value="{{ old('duration', 1) }}">
 
-            <fieldset class="field">
-                <legend>1. Ketuk jam main <span class="hint">{{ rupiah($court->hourly_rate) }}/jam. Bisa beberapa jam berurutan.</span></legend>
-                <div class="staff-slots">
+            <fieldset class="field s-step-sec">
+                <legend>1. Ketuk jam main <span class="hint">{{ rupiah($court->hourly_rate) }}/jam. Bisa pilih beberapa jam berurutan.</span></legend>
+                <div class="staff-slots tnum">
                     @foreach ($slots as $slot)
                         @if ($slot['status'] === 'available')
                             <button type="button" class="staff-slot" data-index="{{ $loop->index }}" data-hour="{{ $slot['start']->hour }}"
                                     data-start="{{ jam($slot['start']) }}" data-end="{{ jam($slot['start']->addHour()) }}" aria-pressed="false">
-                                {{ jam($slot['start']) }}
+                                <span class="s-slot-t"><span class="nowrap">{{ rentang_jam($slot['start'], $slot['start']->addHour()) }}</span></span>
+                                <small>Kosong</small>
                             </button>
                         @elseif ($slot['status'] !== 'past')
                             <span class="staff-slot is-taken" title="{{ $slot['status'] === 'blocked' ? 'Ditutup' : 'Terisi' }}">
-                                {{ jam($slot['start']) }}<small>{{ $slot['status'] === 'blocked' ? 'Ditutup' : 'Terisi' }}</small>
+                                <span class="s-slot-t"><span class="nowrap">{{ rentang_jam($slot['start'], $slot['start']->addHour()) }}</span></span>
+                                <small>{{ $slot['status'] === 'blocked' ? 'Ditutup' : 'Terisi' }}</small>
                             </span>
                         @endif
                     @endforeach
@@ -55,21 +62,25 @@
                 @if ($slots->where('status', 'available')->isEmpty())
                     <p class="muted">Tidak ada jam kosong di lapangan ini pada tanggal ini.</p>
                 @endif
-                <p class="picked" id="picked" aria-live="polite">Belum ada jam dipilih.</p>
+                <p class="picked tnum" id="picked" aria-live="polite">Belum ada jam dipilih.</p>
             </fieldset>
 
-            <div class="field">
-                <label for="customer_name">2. Nama pemesan</label>
-                <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" required maxlength="80" autocomplete="off">
-            </div>
-            <div class="field">
-                <label for="customer_phone">Nomor WhatsApp</label>
-                <input id="customer_phone" name="customer_phone" value="{{ old('customer_phone') }}" inputmode="tel" placeholder="0812xxxxxxxx" required>
+            <div class="s-step-sec">
+                <div class="field" data-field="customer_name">
+                    <label for="customer_name">2. Nama pemesan</label>
+                    <input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" placeholder="Nama lengkap pemesan" required maxlength="80" autocomplete="off">
+                    <span class="s-field-err" id="err-customer_name" role="alert" hidden></span>
+                </div>
+                <div class="field" data-field="customer_phone">
+                    <label for="customer_phone">Nomor WhatsApp</label>
+                    <input id="customer_phone" name="customer_phone" value="{{ old('customer_phone') }}" inputmode="tel" placeholder="08xxxxxxxxxx" required>
+                    <span class="s-field-err" id="err-customer_phone" role="alert" hidden></span>
+                </div>
             </div>
 
-            <fieldset class="field">
+            <fieldset class="field s-step-sec" data-field="pembayaran">
                 <legend>3. Uang yang diterima sekarang</legend>
-                <div class="money-choice">
+                <div class="money-choice tnum">
                     <label>
                         <input type="radio" name="pembayaran" value="dp" @checked(old('pembayaran') === 'dp') required>
                         <span>DP <strong data-money="dp">-</strong></span>
@@ -79,31 +90,44 @@
                         <span>Lunas <strong data-money="lunas">-</strong></span>
                     </label>
                 </div>
+                <span class="s-field-err" id="err-pembayaran" role="alert" hidden></span>
             </fieldset>
 
-            <fieldset class="field">
+            <fieldset class="field s-step-sec" data-field="cara">
                 <legend>4. Dibayar pakai</legend>
                 <div class="money-choice">
                     <label>
                         <input type="radio" name="cara" value="tunai" @checked(old('cara') === 'tunai') required>
-                        <span>Tunai</span>
+                        <span>Tunai <small>uang fisik di meja</small></span>
                     </label>
                     <label>
                         <input type="radio" name="cara" value="qris" @checked(old('cara') === 'qris')>
                         <span>QRIS <small>cek uang masuk dulu</small></span>
                     </label>
                 </div>
+                <span class="s-field-err" id="err-cara" role="alert" hidden></span>
             </fieldset>
 
-            <button class="btn btn-lg btn-block" type="submit" id="save">Simpan pesanan</button>
+            <button class="btn btn-lg btn-block btn-success" type="submit" id="save" data-loading-text="Menyimpan pesanan...">Simpan pesanan</button>
         </form>
 
         <script>
             (function () {
                 var rate = {{ $court->hourly_rate }}, dpPercent = {{ \App\Models\Setting::current()->dp_percent }};
+                var form = document.getElementById('walk-in');
                 var buttons = Array.prototype.slice.call(document.querySelectorAll('.staff-slot[data-index]'));
                 var picked = [];
+                var pickedEl = document.getElementById('picked');
                 var rupiah = function (n) { return 'Rp' + n.toLocaleString('id-ID'); };
+
+                function setErr(field, msg) {
+                    var wrap = form.querySelector('[data-field="' + field + '"]');
+                    var err = document.getElementById('err-' + field);
+                    if (!wrap || !err) return;
+                    wrap.classList.toggle('has-error', Boolean(msg));
+                    err.hidden = !msg;
+                    err.textContent = msg || '';
+                }
 
                 buttons.forEach(function (b) {
                     b.addEventListener('click', function () { choose(Number(b.dataset.index)); });
@@ -125,26 +149,73 @@
                         var sel = on.indexOf(b) !== -1;
                         b.classList.toggle('selected', sel);
                         b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+                        var sm = b.querySelector('small');
+                        if (sm) sm.textContent = sel ? 'Dipilih' : 'Kosong';
                     });
                     var total = rate * on.length;
                     document.querySelector('[data-money="dp"]').textContent = on.length ? rupiah(Math.ceil(total * dpPercent / 100)) : '-';
                     document.querySelector('[data-money="lunas"]').textContent = on.length ? rupiah(total) : '-';
                     document.getElementById('hour').value = on.length ? on[0].dataset.hour : '';
                     document.getElementById('duration').value = on.length || 1;
-                    document.getElementById('picked').textContent = on.length
-                        ? on.length + ' jam · ' + on[0].dataset.start + '–' + on[on.length - 1].dataset.end + ' · ' + rupiah(total)
+                    pickedEl.classList.remove('is-error');
+                    pickedEl.classList.toggle('has-pick', on.length > 0);
+                    pickedEl.textContent = on.length
+                        ? 'Terpilih: ' + on.length + ' jam (' + on[0].dataset.start + ' - ' + on[on.length - 1].dataset.end + ' WIB) · Total ' + rupiah(total)
                         : 'Belum ada jam dipilih.';
                 }
 
-                document.getElementById('walk-in').addEventListener('submit', function (e) {
+                function normPhone(raw) {
+                    var d = raw.replace(/\D/g, '');
+                    if (d.indexOf('62') === 0) d = '0' + d.slice(2);
+                    return d;
+                }
+
+                var nameIn = document.getElementById('customer_name');
+                var phoneIn = document.getElementById('customer_phone');
+                nameIn.addEventListener('input', function () { if (nameIn.value.trim()) setErr('customer_name', ''); });
+                phoneIn.addEventListener('input', function () { if (phoneIn.value.trim()) setErr('customer_phone', ''); });
+                form.querySelectorAll('input[name="pembayaran"]').forEach(function (r) {
+                    r.addEventListener('change', function () { setErr('pembayaran', ''); });
+                });
+                form.querySelectorAll('input[name="cara"]').forEach(function (r) {
+                    r.addEventListener('change', function () { setErr('cara', ''); });
+                });
+
+                form.addEventListener('submit', function (e) {
+                    var firstBad = null;
                     if (!document.getElementById('hour').value) {
+                        pickedEl.textContent = 'Pilih minimal 1 jam main terlebih dahulu.';
+                        pickedEl.classList.add('is-error');
+                        firstBad = firstBad || buttons[0] || pickedEl;
+                    }
+                    if (!nameIn.value.trim()) {
+                        setErr('customer_name', 'Nama pemesan wajib diisi.');
+                        firstBad = firstBad || nameIn;
+                    } else { setErr('customer_name', ''); }
+                    var norm = normPhone(phoneIn.value);
+                    if (!phoneIn.value.trim()) {
+                        setErr('customer_phone', 'Nomor WhatsApp wajib diisi.');
+                        firstBad = firstBad || phoneIn;
+                    } else if (!/^08\d{8,11}$/.test(norm)) {
+                        setErr('customer_phone', 'Nomor WhatsApp harus diawali 08 dan berisi 10 sampai 13 angka.');
+                        firstBad = firstBad || phoneIn;
+                    } else { setErr('customer_phone', ''); }
+                    if (!form.querySelector('input[name="pembayaran"]:checked')) {
+                        setErr('pembayaran', 'Pilih DP atau Lunas terlebih dahulu.');
+                        firstBad = firstBad || form.querySelector('input[name="pembayaran"]');
+                    } else { setErr('pembayaran', ''); }
+                    if (!form.querySelector('input[name="cara"]:checked')) {
+                        setErr('cara', 'Pilih cara bayar Tunai atau QRIS.');
+                        firstBad = firstBad || form.querySelector('input[name="cara"]');
+                    } else { setErr('cara', ''); }
+
+                    if (firstBad) {
                         e.preventDefault();
-                        document.getElementById('picked').textContent = 'Pilih jam main dulu.';
-                        document.getElementById('picked').classList.add('is-error');
+                        if (typeof firstBad.focus === 'function') firstBad.focus();
                     }
                 });
 
-                // Setelah gagal validasi, pilihan jam sebelumnya dipulihkan.
+                // Pulihkan pilihan jam sebelumnya bila validasi server gagal.
                 var oldHour = document.getElementById('hour').value, oldDuration = Number(document.getElementById('duration').value) || 1;
                 var start = buttons.filter(function (b) { return b.dataset.hour === oldHour; })[0];
                 if (start) for (var k = 0; k < oldDuration; k++) choose(Number(start.dataset.index) + k);

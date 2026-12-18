@@ -15,7 +15,7 @@
     $calGridEnd = $lastDate->endOfWeek(\Carbon\CarbonInterface::SUNDAY);
     $calTitle = $firstDate->month === $lastDate->month
         ? $firstDate->locale('id')->translatedFormat('F Y')
-        : $firstDate->locale('id')->translatedFormat('M').' – '.$lastDate->locale('id')->translatedFormat('M Y');
+        : $firstDate->locale('id')->translatedFormat('M').' - '.$lastDate->locale('id')->translatedFormat('M Y');
 @endphp
 
 @section('hero')
@@ -25,7 +25,7 @@
             <div class="c-hero-meta tnum">
                 <span>Futsal &amp; Badminton</span>
                 <span class="c-meta-dot" aria-hidden="true">·</span>
-                <span><x-icon name="clock" class="c-ico-xs" />07.00–01.00 WIB</span>
+                <span><x-icon name="clock" class="c-ico-xs" />07.00 - 01.00 WIB</span>
                 @if ($cheapest)
                     <span class="c-meta-dot" aria-hidden="true">·</span>
                     <span>Mulai {{ rupiah($cheapest) }}/jam</span>
@@ -75,33 +75,7 @@
 @endsection
 
 @section('content')
-    @if ($myBookings->isNotEmpty())
-        <section class="my-bookings c-my-bookings" aria-labelledby="pesanan-kamu">
-            <h2 id="pesanan-kamu" class="c-my-bookings-head">
-                <x-icon name="calendar" class="c-ico-sm" />
-                Pesanan kamu
-            </h2>
-            <ul>
-                @foreach ($myBookings as $mine)
-                    <li>
-                        <div class="c-my-bookings-info tnum">
-                            <strong>{{ $mine->court->name }} · {{ $mine->code }}</strong>
-                            <span>{{ tanggal($mine->starts_at) }} · {{ jam($mine->starts_at) }}–{{ jam($mine->ends_at) }} WIB</span>
-                            <span @class(['c-my-bookings-status', 'is-pending' => $mine->status === \App\Enums\BookingStatus::Pending])>
-                                {{ $mine->status->label() }}
-                                @if ($mine->status === \App\Enums\BookingStatus::Pending)
-                                    · sebelum {{ jam($mine->expires_at) }} WIB
-                                @endif
-                            </span>
-                        </div>
-                        <a class="c-btn c-btn-sm c-my-bookings-cta" href="{{ route('reservations.show', $mine) }}">
-                            {{ $mine->status === \App\Enums\BookingStatus::Pending ? 'Lanjut bayar' : 'Lihat' }}
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </section>
-    @endif
+    <x-my-bookings :bookings="$myBookings" />
 
     <div class="c-sheet-head" id="pilih-lapangan">
         @if ($sports->count() > 1)
@@ -235,7 +209,7 @@
                                                     <span class="c-slot-dur">60 Menit</span>
                                                     <span class="c-slot-row">
                                                         <span class="c-slot-check" aria-hidden="true"><x-icon name="check" class="c-ico-xs" /></span>
-                                                        <span class="c-slot-time">{{ jam($start) }} – {{ jam($end) }}</span>
+                                                        <span class="c-slot-time"><span class="nowrap">{{ rentang_jam($start, $end) }}</span></span>
                                                     </span>
                                                     @if ($nextDayShort)
                                                         <span class="c-slot-note">{{ $nextDayShort }}</span>
@@ -243,7 +217,7 @@
                                                 </a>
                                             @else
                                                 <span @class(['c-slot', 'c-slot-'.$slot['status'], 'slot-'.$slot['status']])>
-                                                    <span class="c-slot-time">{{ jam($start) }} – {{ jam($end) }}</span>
+                                                    <span class="c-slot-time"><span class="nowrap">{{ rentang_jam($start, $end) }}</span></span>
                                                     <span class="c-slot-note">
                                                         @if ($nextDayShort && $slot['status'] !== 'past'){{ $nextDayShort }} · @endif{{ ['booked' => 'Terisi', 'blocked' => 'Ditutup', 'past' => 'Lewat'][$slot['status']] }}
                                                     </span>
@@ -511,7 +485,7 @@
                 var isHidden = currentSport !== 'semua' && first.dataset.sport !== currentSport;
                 hiddenBanner.hidden = !isHidden;
                 if (isHidden) {
-                    hiddenText.textContent = 'Pilihan aktif: ' + first.dataset.courtName + ', ' + first.dataset.dateLabel + ', ' + first.dataset.start + '–' + last.dataset.end;
+                    hiddenText.textContent = 'Pilihan aktif: ' + first.dataset.courtName + ', ' + first.dataset.dateLabel + ', ' + first.dataset.start + ' - ' + last.dataset.end;
                 }
             }
 
@@ -529,7 +503,7 @@
 
                 var first = picked[0], last = picked[picked.length - 1];
                 document.getElementById('select-bar-court').textContent = first.dataset.courtName + ' · ' + first.dataset.dateLabel;
-                document.getElementById('select-bar-detail').textContent = picked.length + ' jam · ' + first.dataset.start + '–' + last.dataset.end + ' WIB';
+                document.getElementById('select-bar-detail').textContent = picked.length + ' jam · ' + first.dataset.start + ' - ' + last.dataset.end + ' WIB';
                 document.getElementById('select-bar-total').textContent = rupiah(Number(first.dataset.price) * picked.length);
                 document.getElementById('select-bar-next').href = bar.dataset.base + '?' + new URLSearchParams({
                     lapangan: first.dataset.court, tanggal: bar.dataset.date, jam: first.dataset.hour, durasi: picked.length

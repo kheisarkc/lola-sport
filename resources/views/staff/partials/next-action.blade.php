@@ -1,7 +1,4 @@
-{{--
-    Tombol utama sesuai keadaan pesanan. Dipakai di kartu "Hari ini" dan di detail pesanan.
-    Urutan: bukti menunggu -> sisa bayar -> pelanggan datang -> lewat jam.
---}}
+{{-- Tombol utama sesuai status pesanan: cek bukti -> sisa bayar -> datang -> lewat jam. --}}
 @php
     $proof = $booking->payments->firstWhere('status', \App\Enums\PaymentStatus::Pending);
     $left = $booking->total - $booking->paidAmount();
@@ -10,9 +7,11 @@
 @endphp
 
 @if ($booking->isBlock())
-    {{-- Lapangan ditutup tidak punya tindakan utama. --}}
 @elseif ($proof)
-    <a class="btn btn-lg btn-block" href="{{ route('staff.payments.index') }}#bukti-{{ $proof->id }}">Cek bukti {{ rupiah($proof->amount) }}</a>
+    <a class="btn btn-lg btn-block" href="{{ route('staff.payments.index') }}#bukti-{{ $proof->id }}">
+        <x-icon name="receipt" class="s-btn-ico" />
+        Cek bukti {{ rupiah($proof->amount) }}
+    </a>
 @elseif ($confirmed && $left > 0)
     <div class="pay-pair">
         @foreach (['tunai' => 'Terima tunai '.rupiah($left), 'qris' => 'QRIS di tempat'] as $cara => $text)
@@ -21,7 +20,7 @@
                 @csrf
                 <input type="hidden" name="amount" value="{{ $left }}">
                 <input type="hidden" name="cara" value="{{ $cara }}">
-                <button @class(['btn btn-lg btn-block', 'btn-outline' => $cara === 'qris']) type="submit">{{ $text }}</button>
+                <button @class(['btn btn-lg btn-block', 'btn-success' => $cara === 'tunai', 'btn-outline' => $cara === 'qris']) type="submit" data-loading-text="Mencatat...">{{ $text }}</button>
             </form>
         @endforeach
     </div>
@@ -29,7 +28,10 @@
     @if (now()->gte($arriveFrom))
         <form method="POST" action="{{ route('staff.bookings.check-in', $booking) }}">
             @csrf
-            <button class="btn btn-lg btn-block" type="submit">Pelanggan datang</button>
+            <button class="btn btn-lg btn-block btn-success" type="submit" data-loading-text="Menyimpan...">
+                <x-icon name="user-check" class="s-btn-ico" />
+                Pelanggan datang
+            </button>
         </form>
     @else
         <p class="next-note">Lunas. Tombol "Pelanggan datang" muncul mulai {{ jam($arriveFrom) }}.</p>
@@ -38,7 +40,7 @@
     <form method="POST" action="{{ route('staff.bookings.no-show', $booking) }}"
           onsubmit="return confirm({{ Js::from($booking->customer_name.' tidak datang? Uang yang sudah dibayar tidak dikembalikan.') }});">
         @csrf
-        <button class="btn btn-lg btn-block btn-outline" type="submit">Tandai tidak datang</button>
+        <button class="btn btn-lg btn-block btn-outline" type="submit" data-loading-text="Menyimpan...">Tandai tidak datang</button>
     </form>
 @elseif ($booking->status === \App\Enums\BookingStatus::Pending)
     <p class="next-note">Menunggu pelanggan kirim bukti sampai {{ jam($booking->expires_at) }}.</p>

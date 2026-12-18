@@ -16,6 +16,14 @@
         || $booking->status === \App\Enums\BookingStatus::Confirmed
         || ($booking->status === \App\Enums\BookingStatus::Cancelled && $rejected);
     $whatsApp = 'https://wa.me/'.config('lola.whatsapp').'?text='.rawurlencode('Halo Lola Sport, saya mau tanya pesanan '.$booking->code.'.');
+    // wa.me tanpa nomor: pelanggan memilih chat sendiri ("Message yourself") supaya kode tersimpan di WhatsApp-nya.
+    $saveToWhatsApp = 'https://wa.me/?text='.rawurlencode(
+        'Kode booking Lola Sport: '.$booking->code."
+"
+        .$booking->court->name.' · '.tanggal($booking->starts_at).' · '.rentang_jam($booking->starts_at, $booking->ends_at)." WIB
+"
+        .'Cek pesanan: '.route('reservations.lookup', ['kode' => $booking->code])
+    );
     $heroTitle = match (true) {
         $isPending => 'Selesaikan pembayaran',
         $booking->status === \App\Enums\BookingStatus::Confirmed => 'Tiket reservasi kamu',
@@ -64,9 +72,13 @@
                         <span>Salin</span>
                     </button>
                 </div>
-                @unless (session('success'))
-                    <p class="c-code-hint">Simpan kode ini untuk cek status pesanan nanti.</p>
-                @endunless
+                <div class="c-code-save">
+                    <a class="c-btn c-btn-wa-soft c-btn-sm c-code-save-btn" href="{{ $saveToWhatsApp }}" target="_blank" rel="noopener">
+                        <x-icon name="whatsapp" />
+                        Simpan kode ke WhatsApp
+                    </a>
+                    <p class="c-code-hint">Kirim ke chat kamu sendiri. Kodenya tetap ada walau ganti HP atau browser.</p>
+                </div>
 
                 @if ($isPending)
                     <div class="c-next-strip c-next-amber tnum">
@@ -241,7 +253,7 @@
                     <dl class="c-dl tnum">
                         <div class="c-dl-row"><dt>Lapangan</dt><dd>{{ $booking->court->name }}</dd></div>
                         <div class="c-dl-row"><dt>Tanggal</dt><dd>{{ tanggal($booking->starts_at) }}</dd></div>
-                        <div class="c-dl-row"><dt>Jam</dt><dd>{{ jam($booking->starts_at) }}–{{ jam($booking->ends_at) }} WIB</dd></div>
+                        <div class="c-dl-row"><dt>Jam</dt><dd><span class="nowrap">{{ rentang_jam($booking->starts_at, $booking->ends_at) }} WIB</span></dd></div>
                         <div class="c-dl-row"><dt>Pemesan</dt><dd>{{ $booking->customer_name }}</dd></div>
                         <div class="c-dl-row"><dt>Total sewa</dt><dd>{{ rupiah($booking->total) }}</dd></div>
                         <div class="c-dl-row"><dt>Sudah diterima</dt><dd>{{ rupiah($paid) }}</dd></div>
@@ -301,8 +313,8 @@
                         @endif
 
                         @if ($showWhatsApp)
-                            <a class="c-btn c-btn-outline c-btn-block" href="{{ $whatsApp }}" target="_blank" rel="noopener">
-                                <x-icon name="message-circle" class="c-ico-sm" />
+                            <a class="c-btn c-btn-wa c-btn-block" href="{{ $whatsApp }}" target="_blank" rel="noopener">
+                                <x-icon name="whatsapp" />
                                 Tanya lewat WhatsApp
                             </a>
                             <p class="c-foot-note">

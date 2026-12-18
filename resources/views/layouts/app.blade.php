@@ -1,6 +1,10 @@
 @php
-    $isCustomer = ! auth()->check() && request()->routeIs('schedule', 'reservations.*');
+    $isCustomer = request()->routeIs('schedule', 'reservations.*');
     $isSchedule = $isCustomer && request()->routeIs('schedule');
+    $isStaff = ! $isCustomer && (bool) auth()->user()?->isStaff();
+    $isOwner = ! $isCustomer && (bool) auth()->user()?->isOwner();
+    $isWorkspace = $isStaff || $isOwner;
+    $isAuth = ! auth()->check() && request()->routeIs('login');
     // Hindari duplikasi banner error global ketika error field sudah tampil inline di /pesan atau di kartu /cek.
     $hideInlineFieldErrors = request()->routeIs('reservations.create');
     $hideLookupErrors = request()->routeIs('reservations.lookup');
@@ -18,16 +22,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="{{ $isCustomer ? '#0F1D30' : '#2f4a6b' }}">
+    <meta name="theme-color" content="#0F1D30">
     <link rel="icon" href="{{ asset('images/logo.webp') }}" type="image/webp">
     <title>{{ $title ?? 'Jadwal' }} · Lola Sport</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    @if ($isCustomer)
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-    @else
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
-    @endif
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     {{-- ?v= berubah tiap CSS diubah, jadi browser boleh menyimpan CSS lama-lama tanpa tertinggal versi. --}}
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
     {{-- Halaman tujuan diambil lebih dulu saat link disentuh/ditunjuk, jadi pindah halaman terasa instan. --}}
@@ -42,10 +42,13 @@
     @endverbatim
 </head>
 <body @class([
-    'is-panel' => auth()->check(),
-    'has-bottom-nav' => auth()->check(),
-    'is-staff' => auth()->user()?->isStaff(),
-    'is-owner' => auth()->user()?->isOwner(),
+    'is-panel' => auth()->check() && ! $isCustomer,
+    'has-bottom-nav' => auth()->check() && ! $isCustomer,
+    'is-staff' => $isStaff,
+    'is-staff-schedule' => $isStaff && request()->routeIs('staff.schedule'),
+    'is-owner' => $isOwner,
+    'is-owner-wide' => $isOwner && request()->routeIs('owner.revenue', 'owner.courts.*'),
+    'is-auth' => $isAuth,
     'is-customer' => $isCustomer,
     'is-customer-schedule' => $isSchedule,
 ])>
@@ -112,12 +115,16 @@
                 <img src="{{ asset('images/logo.webp') }}" alt="" width="30" height="30">
                 <div>
                     <strong>Lola Sport Bogor</strong>
-                    <span>Futsal &amp; Badminton · Buka 07.00–01.00 WIB</span>
+                    <span>Futsal &amp; Badminton · Buka <span class="nowrap">07.00 - 01.00 WIB</span></span>
                 </div>
             </div>
             <div class="c-footer-meta">
                 <span>Prototipe Capstone Kelompok Arto, Telkom University</span>
-                <a class="c-staff-link" href="{{ route('login') }}">Masuk pegawai</a>
+                @auth
+                    <a class="c-staff-link" href="{{ auth()->user()->homeUrl() }}">Kembali ke panel {{ strtolower(auth()->user()->role->label()) }}</a>
+                @else
+                    <a class="c-staff-link" href="{{ route('login') }}">Masuk pegawai</a>
+                @endauth
             </div>
         </div>
     </footer>
@@ -139,6 +146,12 @@
                     <img class="brand-logo" src="{{ asset('images/logo.webp') }}" alt="" width="40" height="40">
                     <span class="brand-text">Lola Sport <small>{{ auth()->user()->role->label() }}</small></span>
                 </a>
+                @if ($isWorkspace)
+                    <a class="s-user-pill" href="{{ route('account.edit') }}" title="Buka Akun saya">
+                        <x-icon name="user" class="s-user-pill-ico" />
+                        <span>{{ auth()->user()->name }}</span>
+                    </a>
+                @endif
             @else
                 <a class="brand" href="{{ route('schedule') }}">
                     <img class="brand-logo" src="{{ asset('images/logo.webp') }}" alt="" width="40" height="40">
@@ -154,9 +167,13 @@
 
     @yield('hero')
 
-    <main>
+    <main @class(['s-sheet' => $isWorkspace || $isAuth])>
+        @if ($isWorkspace || $isAuth)<div class="s-container">@endif
         @if (session('success'))
             <div class="alert alert-success" role="status">{{ session('success') }}</div>
+        @endif
+        @if (session('warning'))
+            <div class="alert alert-warning" role="status">{{ session('warning') }}</div>
         @endif
         @if ($errors->any())
             <div class="alert alert-error" role="alert">
@@ -169,6 +186,7 @@
         @endif
 
         @yield('content')
+        @if ($isWorkspace || $isAuth)</div>@endif
     </main>
 
     @if (auth()->user()?->isStaff())
@@ -188,13 +206,13 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
                 Pesanan
             </a>
-            <a href="{{ route('staff.more') }}" @class(['active' => request()->routeIs('staff.more', 'staff.blocks.*')])>
+            <a href="{{ route('staff.more') }}" @class(['active' => request()->routeIs('staff.more', 'staff.blocks.*', 'account.*')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
                 Lainnya
             </a>
         </nav>
     @elseif (auth()->user()?->isOwner())
-        {{-- Menu pemilik: hanya melihat angka dan mengatur harga/aturan. --}}
+        {{-- Menu pemilik: melihat angka, transaksi, kelola penjaga, dan pengaturan. --}}
         <nav class="bottom-nav" aria-label="Menu pemilik">
             <a href="{{ route('owner.revenue') }}" @class(['active' => request()->routeIs('owner.revenue')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
@@ -204,7 +222,11 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
                 Transaksi
             </a>
-            <a href="{{ route('owner.courts.index') }}" @class(['active' => request()->routeIs('owner.courts.*')])>
+            <a href="{{ route('owner.accounts.index') }}" @class(['active' => request()->routeIs('owner.accounts.*')])>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Penjaga
+            </a>
+            <a href="{{ route('owner.courts.index') }}" @class(['active' => request()->routeIs('owner.courts.*', 'account.*')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
                 Pengaturan
             </a>
@@ -216,14 +238,14 @@
                     <img src="{{ asset('images/logo.webp') }}" alt="" width="36" height="36">
                     <div>
                         <strong>Lola Sport Bogor</strong>
-                        Futsal &amp; Badminton · Buka 07.00–01.00 WIB
+                        Futsal &amp; Badminton · Buka <span class="nowrap">07.00 - 01.00 WIB</span>
                     </div>
                 </div>
                 <div class="footer-meta">
                     <span>Prototipe Capstone Kelompok Arto, Telkom University</span>
-                    @guest
+                    @if (! auth()->check() && ! request()->routeIs('login'))
                         <a class="staff-link" href="{{ route('login') }}">Masuk pegawai</a>
-                    @endguest
+                    @endif
                 </div>
             </div>
         </footer>

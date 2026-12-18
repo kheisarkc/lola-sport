@@ -32,7 +32,7 @@
                         <h2 id="ringkasan">{{ $court->name }}</h2>
                         <a class="c-order-change" href="{{ $changeUrl }}">Ubah jam</a>
                     </div>
-                    <p>{{ tanggal($start) }} · {{ jam($start) }}–{{ jam($end) }} WIB</p>
+                    <p>{{ tanggal($start) }} · <span class="nowrap">{{ rentang_jam($start, $end) }} WIB</span></p>
                     <p class="c-order-rate">{{ $duration }} jam × {{ rupiah($court->hourly_rate) }}/jam</p>
                 </div>
             </section>
@@ -155,7 +155,7 @@
                     setErr('customer_phone', 'Nomor WhatsApp wajib diisi.');
                     firstBad = firstBad || phoneIn;
                 } else if (!/^08\d{8,11}$/.test(norm)) {
-                    setErr('customer_phone', 'Nomor WhatsApp harus diawali 08 dan berisi 10–13 angka.');
+                    setErr('customer_phone', 'Nomor WhatsApp harus diawali 08 dan berisi 10 sampai 13 angka.');
                     firstBad = firstBad || phoneIn;
                 } else {
                     setErr('customer_phone', '');

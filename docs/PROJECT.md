@@ -16,11 +16,14 @@ Arti sumber:
 | Harga futsal sintetis | Rp130.000/jam | WA K Pasya | data lapangan (pemilik bisa ubah) |
 | Harga futsal vinil | Rp160.000/jam | WA K Pasya | data lapangan |
 | Harga badminton | Rp35.000/jam, 2 lapangan | Harga: WA owner K Ica, 8 Nov 2026. Jumlah lapangan: wawancara | data lapangan |
-| Jam operasional | 07.00–01.00 setiap hari | Catatan Kei dari jam buka di Google, **belum dikonfirmasi** | `config/lola.php` |
-| Slot 00.00–01.00 | Ikut tanggal operasional sebelumnya | Asumsi kelompok | `OperatingHours` |
+| Jam operasional | 07.00 - 01.00 setiap hari | Catatan Kei dari jam buka di Google, **belum dikonfirmasi** | `config/lola.php` |
+| Slot 00.00 - 01.00 | Ikut tanggal operasional sebelumnya | Asumsi kelompok | `OperatingHours` |
 | Durasi | Kelipatan 1 jam, minimal 1 jam | Asumsi kelompok | `ReservationRequest` |
 | Pesan paling jauh | 30 hari ke depan (KF-26) | Asumsi kelompok | `config/lola.php` |
 | Pelanggan | Tanpa akun, cukup nama + nomor WA (KF-03) | Kesepakatan kelompok | |
+| Akun pegawai dan pemilik | Tidak ada pendaftaran umum. Pemilik dibuat lewat `php artisan lola:pemilik`, penjaga dibuat pemilik. Akun tidak dihapus, hanya dinonaktifkan; kata sandi sementara wajib diganti saat login pertama (minimal 8 karakter) | Hasil bimbingan, asumsi kelompok. Jumlah penjaga dan pola shift **perlu ditanyakan ke Lola Sport** | `Owner\AccountController`, `AccountController`, `EnsureAccountUsable`, `SetupOwner` |
+| Pesanan di browser yang sama | Kode booking yang dibuat atau dibuka tersimpan di cookie terenkripsi selama 45 hari (maksimal 10 kode), jadi kartu "Pesanan kamu" tetap tampil tanpa mengetik kode | Hasil bimbingan (pelanggan lupa kode), asumsi kelompok | `BookingAccess` |
+| Lupa kode booking | Pelanggan chat penjaga dari nomor WA yang dipakai saat memesan. Penjaga mencari lewat nama/nomor di Hari ini, lalu mengirim kode lewat tombol "Chat WhatsApp pelanggan" **hanya ke nomor di pesanan**. Tidak ada email atau OTP | Hasil bimbingan, SOP **perlu disetujui Lola Sport** | `reservations/lookup`, `staff/bookings/show` |
 | Minimal DP | 50% total sewa, dibulatkan ke atas (KF-25). Boleh langsung bayar penuh | WA owner K Ica, 8 Nov 2026 (pembulatan: asumsi kelompok) | pengaturan pemilik |
 | Batas kirim bukti bayar (DP atau lunas) | 30 menit, tidak lewat jam main (KF-08) | Keputusan tim, lihat [PRD.md](PRD.md) | pengaturan pemilik |
 | Pembayaran berikutnya | Harus tepat sisa tagihan | Asumsi kelompok | `PaymentService` |

@@ -127,14 +127,14 @@ it('compares each period with the one before it', function () {
     $lastMonth = ReportPeriod::preset('bulan-lalu', $today);
     $endOfMarch = ReportPeriod::preset('bulan-ini', CarbonImmutable::parse('2027-03-31'));
 
-    expect($month->label())->toBe('1–10 Nov 2026')
-        ->and($month->previousLabel())->toBe('1–10 Okt 2026')
-        ->and($week->label())->toBe('4–10 Nov 2026')
-        ->and($week->previousLabel())->toBe('28 Okt – 3 Nov 2026')
-        ->and($lastMonth->label())->toBe('1–31 Okt 2026')
-        ->and($lastMonth->previousLabel())->toBe('1–30 Sep 2026')
+    expect($month->label())->toBe('1 - 10 Nov 2026')
+        ->and($month->previousLabel())->toBe('1 - 10 Okt 2026')
+        ->and($week->label())->toBe('4 - 10 Nov 2026')
+        ->and($week->previousLabel())->toBe('28 Okt - 3 Nov 2026')
+        ->and($lastMonth->label())->toBe('1 - 31 Okt 2026')
+        ->and($lastMonth->previousLabel())->toBe('1 - 30 Sep 2026')
         // 31 Maret dibanding 1-28 Februari, tidak meluber ke Maret.
-        ->and($endOfMarch->previousLabel())->toBe('1–28 Feb 2027')
+        ->and($endOfMarch->previousLabel())->toBe('1 - 28 Feb 2027')
         ->and(ReportPeriod::preset('hari-ini', $today)->previousLabel())->toBe('kemarin');
 });
 

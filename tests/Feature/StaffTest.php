@@ -54,7 +54,7 @@ it('lists bookings of the operating day with customer details for staff', functi
         ->assertSee('Raka Fiktif')
         ->assertSee('081234567890')
         ->assertSee('Tim Malam')
-        ->assertSee('23.00–01.00');
+        ->assertSee('23.00 - 01.00');
 });
 
 it('records walk-in reservations only together with the cash received', function () {
@@ -256,4 +256,14 @@ it('writes an audit trail with actor names', function () {
     expect(AuditEvent::query()->where('booking_id', $booking->id)->pluck('action')->all())
         ->toBe(['created', 'cash_recorded']);
     $this->get("/pegawai/reservasi/{$booking->code}")->assertOk()->assertSee('Tunai dicatat')->assertSee('Pegawai Demo');
+});
+
+it('prepares a WhatsApp message with the booking code for the customer', function () {
+    $booking = bookAsCustomer();
+
+    $this->actingAs(staff())->get('/pegawai/reservasi/'.$booking->code)
+        ->assertOk()
+        ->assertSee('https://wa.me/6281234567890?text=', false)
+        ->assertSee(rawurlencode('Kode booking kamu: '.$booking->code), false)
+        ->assertSee('Kirim hanya ke nomor ini');
 });

@@ -36,12 +36,12 @@ test('pelanggan, pegawai, dan pemilik menyelesaikan satu reservasi', async ({ pa
   // Langkah 1: pilih dua jam berurutan, lalu Lanjut.
   await page.getByRole('button', { name: 'Pilih Futsal Sintetis jam 19.00' }).click();
   await page.getByRole('button', { name: 'Pilih Futsal Sintetis jam 20.00' }).click();
-  await expect(page.locator('#select-bar')).toContainText('2 jam · 19.00–21.00');
+  await expect(page.locator('#select-bar')).toContainText('2 jam · 19.00 - 21.00');
   await expect(page.locator('#select-bar')).toContainText('Rp260.000');
   await page.getByRole('link', { name: 'Lanjut' }).click();
 
   // Langkah 2: data pemesan + pilih DP.
-  await expect(page.getByText('19.00–21.00 WIB')).toBeVisible();
+  await expect(page.getByText('19.00 - 21.00 WIB')).toBeVisible();
   await page.getByLabel('Nama pemesan').fill('Pelanggan E2E');
   await page.getByLabel('Nomor WhatsApp').fill(phone);
   await expect(page.getByRole('radio', { name: /Bayar DP/ })).toBeChecked();

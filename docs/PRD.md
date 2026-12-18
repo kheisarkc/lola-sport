@@ -24,7 +24,9 @@ Prinsip: tanpa akun, satu cara bayar online (QRIS), dan setiap status menjawab "
 | 6 | Menunggu pemeriksaan | Status "Menunggu verifikasi". Jam tetap terkunci |
 | 7 | Hasil pemeriksaan | Diterima: Terkonfirmasi. Ditolak: alasan tampil, pesanan batal, jam dibuka lagi |
 
-Kembali ke pesanan: kode booking + nomor WhatsApp lewat menu Cek pesanan, dari HP mana pun. Di browser yang sama, kartu "Pesanan kamu" tampil di halaman jadwal.
+Kembali ke pesanan: kode booking + nomor WhatsApp lewat menu Cek pesanan, dari HP mana pun. Di browser yang sama, kartu "Pesanan kamu" tampil di halaman jadwal dan di Cek pesanan selama 45 hari, tanpa perlu kode.
+
+Supaya kode tidak hilang, halaman reservasi punya tombol "Simpan kode ke WhatsApp" (dikirim ke chat pelanggan sendiri, berisi tautan Cek pesanan dengan kode terisi). Bila tetap lupa, bagian "Lupa kode booking?" di Cek pesanan mengarahkan pelanggan untuk chat penjaga dari nomor yang dipakai saat memesan; penjaga mengirim kode hanya ke nomor itu.
 
 ### Pesan langkah berikutnya
 
@@ -132,7 +134,19 @@ Menu bawah: Ringkasan, Transaksi, Pengaturan. Setiap layar laporan punya pilihan
 |---|---|
 | Ringkasan | Empat angka utama dengan perbandingan periode sebelumnya: uang masuk, reservasi, lapangan terpakai (%), belum dilunasi. Lalu uang masuk menurut cara bayar (tunai, QRIS lewat web, QRIS di tempat) dan jenis (DP, pelunasan, bayar penuh, termasuk DP hangus), uang yang dicatat tiap penjaga, grafik uang masuk per hari, jam paling ramai, dan pemakaian per lapangan |
 | Transaksi | Kartu per pembayaran yang diterima: nominal, jenis, cara bayar, pemesan dan kode, jadwal main, waktu diterima dan siapa yang mencatat. Saring: Semua, Tunai, QRIS, DP hangus. Unduh CSV sesuai saringan |
-| Pengaturan | Minimal DP, batas kirim bukti, nama/jenis/harga/aktif tiap lapangan, tambah lapangan, keluar |
+| Pengaturan | Minimal DP, batas kirim bukti, nama/jenis/harga/aktif tiap lapangan, tambah lapangan, Akun penjaga, Akun saya, keluar |
+| Akun penjaga | Daftar penjaga (aktif/nonaktif, belum ganti kata sandi), tambah akun dengan kata sandi sementara otomatis, ubah nama/email, reset kata sandi, nonaktifkan atau aktifkan lagi, riwayat perubahan akun |
+
+### Akun pegawai dan pemilik
+
+Tidak ada pendaftaran lewat web. Akun pemilik dibuat tim saat serah terima dengan `php artisan lola:pemilik <email>` (perintah yang sama untuk reset bila pemilik lupa kata sandi). Akun penjaga dibuat pemilik dari Pengaturan > Akun penjaga.
+
+| Kejadian | Yang terjadi |
+|---|---|
+| Akun baru atau kata sandi direset | Sistem membuat kata sandi sementara (contoh `KQ7M-P3XA`), tampil sekali ke pemilik. Saat login pertama, penjaga wajib membuat kata sandi baru sebelum bisa membuka halaman lain |
+| Penjaga lupa kata sandi | Minta pemilik menekan Reset kata sandi. Tidak ada email reset karena aplikasi tidak mengirim email |
+| Penjaga berhenti bekerja | Pemilik menekan Nonaktifkan akun. Penjaga tidak bisa masuk dan langsung keluar dari HP yang masih login. Akun tidak dihapus supaya namanya tetap ada di riwayat pesanan dan laporan "dicatat siapa" |
+| Ubah data sendiri (Akun saya) | Pegawai dan pemilik bisa mengganti nama dan kata sandi (wajib kata sandi lama). Email penjaga hanya diubah pemilik |
 
 ### Definisi angka
 
@@ -156,5 +170,4 @@ Menu bawah: Ringkasan, Transaksi, Pengaturan. Setiap layar laporan punya pilihan
 
 ### Belum dibuat
 
-- Kelola akun penjaga dari aplikasi. Akun dibuat lewat seeder sampai ada keputusan.
 - Rekap setoran kas per shift. Saat ini yang ada adalah rekap per penjaga per periode.

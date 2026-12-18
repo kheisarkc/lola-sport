@@ -5,6 +5,7 @@ use App\Enums\BookingStatus;
 use App\Models\AuditEvent;
 use App\Models\Booking;
 use App\Models\Setting;
+use App\Support\BookingAccess;
 
 // UC-02, UC-04, KF-03 sampai KF-08, KF-26
 
@@ -119,7 +120,7 @@ it('refuses reservations on inactive courts', function () {
 it('opens the booking form for the hours chosen on the schedule', function () {
     $this->get('/pesan?lapangan='.court()->id.'&tanggal=2026-11-12&jam=19&durasi=2')
         ->assertOk()
-        ->assertSee('19.00–21.00')
+        ->assertSee('19.00 - 21.00')
         ->assertSee('Rp260.000')
         ->assertSee('Bayar DP 50%')
         ->assertSee('Rp130.000')
@@ -283,4 +284,60 @@ it('tells the customer what to do next at every status and offers WhatsApp only 
     $this->actingAs(staff())->post('/pegawai/pembayaran/'.$booking->payments()->where('status', 'pending')->firstOrFail()->id.'/terima');
     auth()->logout();
     $page()->assertSee('Jadwal kamu aman dan sudah lunas')->assertSee('Mau batal atau pindah jam?');
+});
+
+it('remembers reservations of this browser in an encrypted cookie after the session ends', function () {
+    $response = $this->post('/pesan', reservationInput());
+    $booking = Booking::query()->latest('id')->firstOrFail();
+
+    $cookie = $response->getCookie(BookingAccess::COOKIE);
+    expect($cookie)->not->toBeNull()
+        ->and(json_decode((string) $cookie->getValue(), true))->toBe([$booking->code])
+        ->and($cookie->getExpiresTime())->toBeGreaterThan(now()->addDays(40)->getTimestamp())
+        ->and($cookie->isHttpOnly())->toBeTrue();
+
+    // Session habis (misalnya pelanggan kembali sore hari), cookie masih ada.
+    $this->flushSession();
+    $this->withCookie(BookingAccess::COOKIE, (string) $cookie->getValue());
+
+    $this->get('/')->assertSee('Pesanan kamu')->assertSee($booking->code);
+    $this->get('/cek')->assertSee('Pesanan di perangkat ini')->assertSee($booking->code);
+    $this->get('/reservasi/'.$booking->code)->assertOk()->assertSee('Raka Fiktif');
+});
+
+it('ignores a forged booking cookie', function () {
+    $booking = bookAsCustomer();
+    $this->flushSession();
+
+    $this->withUnencryptedCookie(BookingAccess::COOKIE, (string) json_encode([$booking->code]))
+        ->get('/reservasi/'.$booking->code)
+        ->assertRedirect('/cek');
+});
+
+it('lets the customer save the booking code to their own WhatsApp', function () {
+    $booking = bookAsCustomer();
+    $lookupLink = rawurlencode(route('reservations.lookup', ['kode' => $booking->code]));
+
+    $this->get('/reservasi/'.$booking->code)
+        ->assertSee('Simpan kode ke WhatsApp')
+        ->assertSee('https://wa.me/?text=', false)
+        ->assertSee($lookupLink, false);
+});
+
+it('prefills the code from a saved link and explains what to do when the code is forgotten', function () {
+    $this->get('/cek?kode=ls-7kq3mx')
+        ->assertOk()
+        ->assertSee('value="LS-7KQ3MX"', false)
+        ->assertSee('Lupa kode booking?')
+        ->assertSee('Chat penjaga lewat WhatsApp')
+        ->assertSee('https://wa.me/'.config('lola.whatsapp'), false);
+
+    // Isi selain format kode booking diabaikan, tidak dipantulkan ke halaman.
+    $this->get('/cek?kode=%22%3E%3Cscript%3Ealert(1)')->assertOk()
+        ->assertSee('id="code" name="code" type="text" value=""', false)
+        ->assertDontSee('alert(1)', false);
+
+    // Kode salah: bagian bantuan langsung terbuka.
+    $this->post('/cek', ['code' => 'LS-AAAAAA', 'customer_phone' => '081234567890']);
+    expect($this->get('/cek')->getContent())->toMatch('/id="lupa-kode"\s+open/');
 });

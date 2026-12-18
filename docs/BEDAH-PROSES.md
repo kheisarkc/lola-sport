@@ -3,7 +3,7 @@
 Catatan belajar untuk memahami apa yang sudah dibuat, kenapa bentuknya begini, dan bagaimana seharusnya prosesnya berjalan. Bukan bagian laporan; isinya bahan supaya bisa menjelaskan dan mempertanggungjawabkan aplikasi dengan kata-kata sendiri.
 
 - **Before**: [github.com/kheisarkc/demo-lolasport](https://github.com/kheisarkc/demo-lolasport), dibuat 18 Okt 2026 (9 commit dalam satu hari), juga dipasang di VPS.
-- **After**: folder `lola-sport-v1` ini, dikerjakan 8–9 Nov 2026, **belum di-commit sama sekali**.
+- **After**: folder `lola-sport-v1` ini, dikerjakan 8 - 9 Nov 2026, **belum di-commit sama sekali**.
 
 ---
 
@@ -20,7 +20,7 @@ Jadi urutannya bukan "before salah, after benar". Before berfungsi sebagai **pro
 | Teknologi | Dua aplikasi: Next.js (tampilan) + Laravel API (Sanctum) | Satu aplikasi Laravel + Blade, tanpa build step | Lebih sedikit bagian bergerak; lebih mudah dipahami dan dijalankan anggota kelompok |
 | Pelanggan | Wajib daftar akun | Tanpa akun: nama + nomor WA, cek pesanan pakai kode + nomor | KF-03, kesepakatan kelompok |
 | Harga | Futsal Rp150.000, badminton Rp50.000 (asumsi) | Sintetis Rp130.000, Vinil Rp160.000, badminton Rp35.000 | WA K Pasya dan K Ica |
-| Jam buka | 08.00–22.00 (asumsi) | 07.00–01.00, slot 00.00 ikut tanggal sebelumnya | Data Lola Sport |
+| Jam buka | 08.00 - 22.00 (asumsi) | 07.00 - 01.00, slot 00.00 ikut tanggal sebelumnya | Data Lola Sport |
 | Pesan paling jauh | 90 hari | 30 hari | KF-26 |
 | Tahan slot | 30 menit | 30 menit | Tetap, keputusan tim 10 Nov 2026 |
 | Bukti ditolak | Pesanan langsung batal | Bukti DP pertama ditolak = pesanan batal | Tetap, keputusan tim 10 Nov 2026 |
@@ -48,7 +48,7 @@ Laporan memakai Waterfall. Urutan idealnya, dan posisi proyek ini di tiap tahap:
 | 5. Pengujian | Unit/feature test, black box, UAT | 80 tes otomatis + 4 tes browser (`docs/PENGUJIAN.md`) | **UAT dengan pemilik/penjaga belum dilakukan** |
 | 6. Penerapan | Aplikasi bisa dipakai/didemokan | Before ada di VPS | After belum dipasang; VPS masih versi before |
 
-**Yang terjadi sebenarnya** dengan vibe coding: tahap 4 lebih dulu (kode langsung jadi), lalu tahap 1–3 dikejar belakangan dan kode disesuaikan. Itu sebabnya terasa "langsung jadi tapi tidak paham".
+**Yang terjadi sebenarnya** dengan vibe coding: tahap 4 lebih dulu (kode langsung jadi), lalu tahap 1 - 3 dikejar belakangan dan kode disesuaikan. Itu sebabnya terasa "langsung jadi tapi tidak paham".
 
 Cara menuliskannya di laporan dengan jujur: prototipe awal dipakai sebagai alat bantu analisis kebutuhan, lalu kebutuhan yang sudah dikonfirmasi menjadi dasar implementasi. Jangan menulis seolah semua diagram dibuat sebelum kode kalau kenyataannya tidak begitu.
 

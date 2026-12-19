@@ -13,17 +13,24 @@
         Cek bukti {{ rupiah($proof->amount) }}
     </a>
 @elseif ($confirmed && $left > 0)
-    <div class="pay-pair">
-        @foreach (['tunai' => 'Terima tunai '.rupiah($left), 'qris' => 'QRIS di tempat'] as $cara => $text)
-            <form method="POST" action="{{ route('staff.payments.cash', $booking) }}"
-                  onsubmit="return confirm({{ Js::from(($cara === 'qris' ? 'Uang QRIS ' : 'Tunai ').rupiah($left).' dari '.$booking->customer_name.' sudah diterima?') }});">
-                @csrf
-                <input type="hidden" name="amount" value="{{ $left }}">
-                <input type="hidden" name="cara" value="{{ $cara }}">
-                <button @class(['btn btn-lg btn-block', 'btn-success' => $cara === 'tunai', 'btn-outline' => $cara === 'qris']) type="submit" data-loading-text="Mencatat...">{{ $text }}</button>
-            </form>
-        @endforeach
-    </div>
+    @unless ($inDetail ?? false)
+        <p class="next-note tnum">DP {{ rupiah($booking->total - $left) }} dari {{ rupiah($booking->total) }}. <strong>Sisa {{ rupiah($left) }}.</strong></p>
+    @endunless
+    <details class="counter-payment">
+        <summary class="btn btn-block btn-outline">Catat pelunasan di tempat</summary>
+        <p class="small">Pilih cara bayar hanya jika sisa {{ rupiah($left) }} sudah diterima di tempat.</p>
+        <div class="pay-pair">
+            @foreach (['tunai' => 'Tunai', 'qris' => 'QRIS di tempat'] as $cara => $text)
+                <form method="POST" action="{{ route('staff.payments.cash', $booking) }}"
+                      onsubmit="return confirm({{ Js::from('Pelunasan '.$text.' '.rupiah($left).' untuk '.$booking->customer_name.' ('.$booking->code.') sudah diterima? Pesanan akan ditandai lunas.') }});">
+                    @csrf
+                    <input type="hidden" name="amount" value="{{ $left }}">
+                    <input type="hidden" name="cara" value="{{ $cara }}">
+                    <button class="btn btn-lg btn-block" type="submit" data-loading-text="Mencatat...">{{ $text }}</button>
+                </form>
+            @endforeach
+        </div>
+    </details>
 @elseif ($confirmed && now()->lt($booking->ends_at))
     @if (now()->gte($arriveFrom))
         <form method="POST" action="{{ route('staff.bookings.check-in', $booking) }}">
@@ -34,7 +41,7 @@
             </button>
         </form>
     @else
-        <p class="next-note">Lunas. Tombol "Pelanggan datang" muncul mulai {{ jam($arriveFrom) }}.</p>
+        <p class="next-note">Lunas. Tombol "Pelanggan datang" muncul mulai {{ waktu($arriveFrom) }}.</p>
     @endif
 @elseif ($confirmed)
     <form method="POST" action="{{ route('staff.bookings.no-show', $booking) }}"
@@ -43,5 +50,5 @@
         <button class="btn btn-lg btn-block btn-outline" type="submit" data-loading-text="Menyimpan...">Tandai tidak datang</button>
     </form>
 @elseif ($booking->status === \App\Enums\BookingStatus::Pending)
-    <p class="next-note">Menunggu pelanggan kirim bukti sampai {{ jam($booking->expires_at) }}.</p>
+    <p class="next-note">Pelanggan harus mengirim bukti QRIS lewat web sebelum {{ waktu($booking->expires_at) }}.</p>
 @endif

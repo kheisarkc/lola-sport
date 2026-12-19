@@ -56,10 +56,12 @@
             <div class="c-ticket-sec">
                 <div class="c-ticket-badges">
                     <x-status :status="$booking->status" />
-                    <span class="c-badge {{ $payBadgeClass }}">
-                        <span class="c-badge-dot" aria-hidden="true"></span>
-                        {{ $booking->paymentLabel() }}
-                    </span>
+                    @unless ($waiting && $paid === 0)
+                        <span class="c-badge {{ $payBadgeClass }}">
+                            <span class="c-badge-dot" aria-hidden="true"></span>
+                            {{ $booking->paymentLabel() }}
+                        </span>
+                    @endunless
                 </div>
 
                 <div class="c-ticket-code-row">
@@ -98,6 +100,16 @@
                         <x-icon name="clock" class="c-ico-sm" />
                         <div>Bukti pembayaran tidak dikirim sampai batas waktu. Silakan pesan ulang dari jadwal.</div>
                     </div>
+                @elseif ($booking->status === \App\Enums\BookingStatus::Confirmed && $waiting)
+                    <div class="c-next-strip c-next-info">
+                        <x-icon name="info" class="c-ico-sm" />
+                        <div>DP sudah diterima. Bukti pelunasan {{ rupiah($remaining) }} sedang diperiksa. Jangan bayar lagi.</div>
+                    </div>
+                @elseif ($booking->status === \App\Enums\BookingStatus::Confirmed && $rejected)
+                    <div class="c-next-strip c-next-danger">
+                        <x-icon name="info" class="c-ico-sm" />
+                        <div>Bukti pelunasan ditolak. {{ $rejected->rejection_reason }}. DP tetap tercatat. Jika sudah membayar, kirim ulang bukti atau hubungi penjaga sebelum membayar lagi.</div>
+                    </div>
                 @elseif ($booking->status === \App\Enums\BookingStatus::Confirmed && $remaining > 0)
                     <div class="c-next-strip c-next-turf tnum">
                         <x-icon name="check-circle" class="c-ico-sm" />
@@ -132,15 +144,11 @@
                 @endif
             </div>
 
-            <div class="c-tear" aria-hidden="true"><div class="c-tear-line"></div></div>
+            @if ($canPay)
+                <div class="c-tear" aria-hidden="true"><div class="c-tear-line"></div></div>
 
-            <div class="c-ticket-sec">
-                <h2 class="c-panel-title">{{ $paid > 0 && $canPay ? 'Kirim bukti pelunasan' : 'Kirim bukti pembayaran' }}</h2>
-                @if ($waiting)
-                    <p class="c-muted-text">Bukti kamu sedang diperiksa pegawai. Halaman ini akan menampilkan hasilnya.</p>
-                @elseif (! $canPay)
-                    <p class="c-muted-text">Tidak ada pembayaran yang perlu dikirim.</p>
-                @else
+                <div class="c-ticket-sec">
+                    <h2 class="c-panel-title">{{ $paid > 0 ? 'Kirim bukti pelunasan' : 'Kirim bukti pembayaran' }}</h2>
                     <form method="POST" action="{{ route('reservations.pay', $booking) }}" enctype="multipart/form-data" id="pay-form" novalidate>
                         @csrf
                         @if ($paid === 0 && $choice !== null)
@@ -241,8 +249,8 @@
                             <p class="c-foot-note">Sisa ini juga bisa dibayar tunai ke pegawai sebelum main.</p>
                         @endif
                     </form>
-                @endif
-            </div>
+                </div>
+            @endif
         </article>
 
         <div class="c-ticket-side">
@@ -264,12 +272,16 @@
                 @if ($booking->payments->isNotEmpty())
                     <div class="c-panel-sec">
                         <h2 class="c-panel-title">Riwayat pembayaran</h2>
+                        @php $received = 0; @endphp
                         <ul class="c-pay-list tnum">
                             @foreach ($booking->payments as $payment)
                                 <li>
                                     <div>
-                                        <strong>{{ rupiah($payment->amount) }}</strong>
-                                        <small>{{ $payment->method->label() }} · {{ waktu($payment->created_at) }}</small>
+                                        <strong>{{ $received > 0 ? 'Pelunasan' : ($payment->amount >= $booking->total ? 'Bayar penuh' : 'DP') }} {{ rupiah($payment->amount) }}</strong>
+                                        @if ($payment->status === \App\Enums\PaymentStatus::Approved)
+                                            @php $received += $payment->amount; @endphp
+                                        @endif
+                                        <small>{{ $payment->method->label() }} · {{ waktu($payment->reviewed_at ?? $payment->created_at) }}</small>
                                         @if ($payment->rejection_reason)
                                             <small class="c-reject-reason">{{ $payment->rejection_reason }}</small>
                                         @endif

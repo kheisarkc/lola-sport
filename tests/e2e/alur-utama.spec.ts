@@ -80,27 +80,42 @@ test('pelanggan, pegawai, dan pemilik menyelesaikan satu reservasi', async ({ pa
   const staffContext = await browser.newContext({ ...testInfo.project.use });
   const staff = await staffContext.newPage();
   await login(staff, 'pegawai@lola.test');
-  await expect(staff).toHaveURL(/\/pegawai$/);
+  await expect(staff).toHaveURL(/\/pegawai\/verifikasi$/);
   // Menu bawah menunjukkan ada bukti yang menunggu.
-  await expect(staff.locator('.bottom-nav')).toContainText('Cek bayar');
+  await expect(staff.locator('.bottom-nav')).toContainText('Cek bukti');
   await expect(staff.locator('.nav-count')).toBeVisible();
 
-  // Kartu pesanan di "Hari ini" punya satu tombol utama: cek bukti.
+  await expect(staff.locator('.proof-item').filter({ hasText: code })).toBeVisible();
+  // Kartu pesanan di jadwal mengarah ke bukti yang sesuai.
   await staff.goto(`/pegawai?tanggal=${date}`);
   const card = staff.locator('.booking-card').filter({ hasText: code });
   await expect(staff.locator('.list-section.group-cek')).toContainText(code);
   await card.getByRole('link', { name: 'Cek bukti Rp130.000' }).click();
   await expectNoHorizontalScroll(staff);
   const proof = staff.locator('.proof-item').filter({ hasText: code });
-  await proof.getByRole('button', { name: 'Uang sudah masuk' }).click();
-  await expect(staff.getByText('Uang Rp130.000 dari Pelanggan E2E diterima.')).toBeVisible();
-
-  // Setelah DP masuk, tombol utamanya berubah jadi terima tunai sisa.
-  await staff.goto(`/pegawai?tanggal=${date}`);
-  await expect(card.getByRole('button', { name: 'Pelanggan datang' })).toHaveCount(0);
+  const accept = proof.getByRole('button', { name: 'Uang sudah masuk' });
+  await expect(proof).toContainText('DP QRIS');
+  await expect(proof.getByRole('link', { name: code })).toHaveCount(0);
+  staff.once('dialog', (dialog) => dialog.dismiss());
+  await accept.click();
+  await expect(accept).toBeEnabled();
   staff.once('dialog', (dialog) => dialog.accept());
-  await card.getByRole('button', { name: 'Terima tunai Rp130.000' }).click();
-  await expect(staff.getByText('Tunai Rp130.000 dicatat.')).toBeVisible();
+  await accept.click();
+  const receipt = staff.locator('.s-receipt');
+  await expect(receipt).toContainText(code);
+  await expect(receipt).toContainText('Sisa pembayaran Rp130.000');
+  await receipt.getByRole('link', { name: 'Lihat pesanan di jadwal' }).click();
+  await expect(staff.locator('#tanggal-kalender')).toHaveValue(date);
+  await expect(card.getByRole('button', { name: 'Pelanggan datang' })).toHaveCount(0);
+  await expect(card).toContainText('DP Rp130.000 dari Rp260.000');
+  await card.getByText('Catat pelunasan di tempat').click();
+  const cash = card.getByRole('button', { name: 'Tunai', exact: true });
+  staff.once('dialog', (dialog) => dialog.dismiss());
+  await cash.click();
+  await expect(cash).toBeEnabled();
+  staff.once('dialog', (dialog) => dialog.accept());
+  await cash.click();
+  await expect(staff.getByText(code + ' lunas. Pelunasan tunai Rp130.000 dicatat.')).toBeVisible();
   await expect(card.locator('.badge-money')).toHaveText('Lunas');
   await expectNoHorizontalScroll(staff);
 
@@ -119,7 +134,11 @@ test('pelanggan, pegawai, dan pemilik menyelesaikan satu reservasi', async ({ pa
   await other.getByLabel('Nomor WhatsApp').fill(phone);
   await other.getByRole('button', { name: 'Lihat reservasi' }).click();
   await expect(other.getByText('Terkonfirmasi')).toBeVisible();
-  await expect(other.getByText('Tidak ada pembayaran yang perlu dikirim.')).toBeVisible();
+  await expect(other.getByText(/Jadwal kamu aman dan sudah lunas/)).toBeVisible();
+  await expect(other.locator('#pay-form')).toHaveCount(0);
+  await expect(other.locator('.c-pay-list')).toContainText('DP Rp130.000');
+  await expect(other.locator('.c-pay-list')).toContainText('Pelunasan Rp130.000');
+  await expectNoHorizontalScroll(other);
   await otherContext.close();
 
   // --- Pemilik ---
@@ -148,4 +167,32 @@ test('halaman pegawai dan pemilik tertutup tanpa login', async ({ page }) => {
   await expect(page).toHaveURL(/\/masuk$/);
   await page.goto('/pemilik');
   await expect(page).toHaveURL(/\/masuk$/);
+});
+
+test('filter olahraga dan jam bertahan saat penyewa berganti tanggal', async ({ page }) => {
+  await page.goto('/?tanggal=' + daysFromNow(1));
+  await page.locator('.c-pill').filter({ hasText: 'Badminton' }).click();
+  const court = page.locator('.c-court:visible').first();
+  await court.getByRole('button', { name: 'Malam', exact: true }).click();
+  await page.locator('a.c-day').nth(2).click();
+  await expect(page.locator('.c-pill.active')).toHaveText('Badminton');
+  await expect(court.locator('.c-period-tab.active')).toHaveText('Malam');
+  await expect(page.locator('#select-bar')).toBeHidden();
+});
+
+test('tanggal pilihan dan identitas penyewa tetap sesuai saat pindah lapangan', async ({ page }) => {
+  await login(page, 'pegawai@lola.test');
+  await page.locator('.bottom-nav').getByRole('link', { name: 'Jadwal', exact: true }).click();
+  await page.locator('.date-chips a').nth(1).click();
+  const date = await page.locator('#tanggal-kalender').inputValue();
+  await page.locator('.bottom-nav').getByRole('link', { name: 'Pesan baru' }).click();
+  await expect(page.locator('#walk-in input[name=date]')).toHaveValue(date);
+  await page.locator('#customer_name').fill('Penyewa Demo');
+  await page.locator('#customer_phone').fill('081234567890');
+  await page.locator('.staff-slot[data-hour="11"]').click();
+  await page.locator('.court-tabs a').nth(1).click();
+  await expect(page.locator('#customer_name')).toHaveValue('Penyewa Demo');
+  await expect(page.locator('#customer_phone')).toHaveValue('081234567890');
+  await expect(page.locator('#hour')).toHaveValue('');
+  await expect(page.locator('#order-review')).toBeHidden();
 });

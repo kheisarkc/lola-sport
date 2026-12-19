@@ -28,6 +28,7 @@
 @endsection
 
 @section('content')
+    <p class="small muted">Uang masuk mengikuti tanggal pembayaran diterima. Reservasi dan pemakaian lapangan mengikuti tanggal main.</p>
     <div class="kpi-grid tnum">
         @include('owner.partials.kpi', ['label' => 'Uang masuk', 'value' => rupiah($s['money']['now']), 'now' => $s['money']['now'], 'before' => $s['money']['before'], 'unit' => 'rupiah'])
         @include('owner.partials.kpi', ['label' => 'Reservasi', 'value' => $s['bookings']['now'], 'now' => $s['bookings']['now'], 'before' => $s['bookings']['before'], 'unit' => 'count'])
@@ -35,7 +36,7 @@
         <div class="kpi kpi-plain">
             <span class="kpi-label">Belum dilunasi</span>
             <strong class="kpi-value">{{ rupiah($s['outstanding']['total']) }}</strong>
-            <span class="kpi-before">{{ $s['outstanding']['count'] > 0 ? $s['outstanding']['count'].' pesanan, jadwal hari ini dan nanti' : 'Tidak ada sisa tagihan' }}</span>
+            <span class="kpi-before">{{ $s['outstanding']['count'] > 0 ? $s['outstanding']['count'].' pesanan, jadwal hari ini dan seterusnya' : 'Tidak ada tagihan untuk hari ini dan seterusnya' }}</span>
         </div>
     </div>
 
@@ -75,7 +76,7 @@
                         @endforeach
                         @if ($s['forfeited']['count'] > 0)
                             <li class="is-note">
-                                <span>Termasuk DP hangus <small>{{ $s['forfeited']['count'] }} pesanan batal/tidak datang, uang tidak dikembalikan</small></span>
+                                <span>Termasuk pembayaran hangus <small>{{ $s['forfeited']['count'] }} pesanan dibatalkan atau penyewa tidak hadir</small></span>
                                 <strong>{{ rupiah($s['forfeited']['total']) }}</strong>
                             </li>
                         @endif

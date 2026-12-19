@@ -25,15 +25,15 @@
             <span class="s-menu-ico"><x-icon name="ban" /></span>
             <span class="s-menu-text">
                 <strong>Tutup lapangan</strong>
-                <span>Untuk perbaikan atau acara, supaya jam itu tidak bisa dipesan.</span>
+                <span>Blokir jam tertentu untuk perawatan atau acara.</span>
             </span>
             <x-icon name="chevron-right" class="s-card-arrow" />
         </a>
         <a href="{{ route('schedule') }}" target="_blank" rel="noopener" class="s-menu-item">
             <span class="s-menu-ico"><x-icon name="external-link" /></span>
             <span class="s-menu-text">
-                <strong>Lihat jadwal versi pelanggan</strong>
-                <span>Tampilan yang dilihat pelanggan di web.</span>
+                <strong>Jadwal pelanggan</strong>
+                <span>Lihat jadwal seperti yang dilihat penyewa.</span>
             </span>
             <x-icon name="chevron-right" class="s-card-arrow" />
         </a>

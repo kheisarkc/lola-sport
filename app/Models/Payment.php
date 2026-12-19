@@ -51,7 +51,7 @@ class Payment extends Model
     }
 
     /**
-     * Jumlah bukti yang menunggu diperiksa, untuk angka di menu "Cek bayar".
+     * Jumlah bukti yang menunggu diperiksa, untuk angka di menu "Cek bukti".
      */
     public static function waitingCount(): int
     {

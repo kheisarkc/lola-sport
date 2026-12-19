@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 
 function paidBooking(array $overrides, int $amount): void
 {
-    $booking = bookAsCustomer($overrides);
+    $booking = counterBooking($overrides);
     test()->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => $amount]);
     auth()->logout();
 }
@@ -30,7 +30,7 @@ it('counts received money by verification date in WIB', function () {
 });
 
 it('splits DP, settlement and full payment so the parts always equal the total', function () {
-    $booking = bookAsCustomer(); // 260.000
+    $booking = counterBooking(); // 260.000
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     Payment::query()->first()->update(['reviewed_at' => CarbonImmutable::parse('2026-11-05 10:00')]);
     $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
@@ -45,8 +45,20 @@ it('splits DP, settlement and full payment so the parts always equal the total',
         ->and($report['transactions']->sum('amount'))->toBe($report['total']);
 });
 
+it('counts a cancelled booking once even when both DP and settlement were received', function () {
+    $booking = counterBooking();
+    $this->actingAs(staff());
+    foreach ([130000, 130000] as $amount) {
+        $this->post("/pegawai/reservasi/{$booking->code}/tunai", compact('amount'))->assertSessionHasNoErrors();
+    }
+    $this->post("/pegawai/reservasi/{$booking->code}/batal")->assertSessionHasNoErrors();
+    $this->actingAs(owner())->get('/pemilik')
+        ->assertOk()
+        ->assertSeeInOrder(['Termasuk pembayaran hangus', '1 pesanan dibatalkan', 'Rp260.000']);
+});
+
 it('keeps forfeited DP of cancelled bookings in revenue and ignores pending proofs', function () {
-    $booking = bookAsCustomer();
+    $booking = counterBooking();
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     $this->post("/pegawai/reservasi/{$booking->code}/batal");
     auth()->logout();
@@ -56,7 +68,7 @@ it('keeps forfeited DP of cancelled bookings in revenue and ignores pending proo
     $this->actingAs(owner())->get('/pemilik')
         ->assertOk()
         ->assertSee('Rp130.000')
-        ->assertSee('Termasuk DP hangus');
+        ->assertSee('Termasuk pembayaran hangus');
     $this->get('/pemilik/transaksi')
         ->assertOk()
         ->assertSee($booking->code)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Enums\BookingSource;
+use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * UC-06: layar "Hari ini" pegawai. Menampilkan papan lapangan dan antrean pesanan
+ * UC-06: layar "Jadwal" pegawai. Menampilkan papan lapangan dan antrean pesanan
  * satu tanggal, plus pencarian pesanan lewat kode, nama, atau nomor WhatsApp.
  */
 class ScheduleController extends Controller
@@ -46,6 +47,14 @@ class ScheduleController extends Controller
             'search' => $search,
             'results' => $search === '' ? null : $this->search($search),
             'waiting' => Payment::waitingCount(),
+            'nextDate' => $search === '' && $date->equalTo(OperatingHours::today()) && $bookings->isEmpty()
+                ? Booking::query()
+                    ->where('play_date', '>', $date->toDateString())
+                    ->where('source', '!=', BookingSource::Block)
+                    ->whereIn('status', BookingStatus::active())
+                    ->orderBy('play_date')
+                    ->first(['play_date'])?->play_date
+                : null,
             'bookings' => $bookings,
             'bookingsById' => $bookings->keyBy('id'),
             'board' => $search === '' ? $scheduleBoard->forDate($date) : collect(),

@@ -34,3 +34,16 @@
         <noscript><button class="btn btn-outline" type="submit">Tampilkan</button></noscript>
     </form>
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.date-chips, .court-tabs').forEach(function (row) {
+            var active = row.querySelector('a.active');
+            if (!active || row.scrollWidth <= row.clientWidth) return;
+            var item = active.getBoundingClientRect();
+            var bounds = row.getBoundingClientRect();
+            if (item.right > bounds.right || item.left < bounds.left) {
+                row.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2;
+            }
+        });
+    });
+</script>

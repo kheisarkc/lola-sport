@@ -4,7 +4,7 @@
     <select id="court_id" name="court_id" required>
         @foreach ($courts as $court)
             <option value="{{ $court->id }}" @selected(old('court_id', $defaults['court_id'] ?? null) == $court->id)>
-                {{ $court->name }} · {{ rupiah($court->hourly_rate) }}/jam
+                {{ $court->name }}
             </option>
         @endforeach
     </select>
@@ -15,7 +15,7 @@
         <input id="date" type="date" name="date" value="{{ old('date', $defaults['date'] ?? '') }}" required>
     </div>
     <div class="field">
-        <label for="hour">Jam mulai <span class="hint">00.00 ikut malam tanggal ini</span></label>
+        <label for="hour">Jam mulai <span class="hint">Jam 00.00 jatuh pada tanggal berikutnya.</span></label>
         <select id="hour" name="hour" required>
             @foreach ($hours as $hour)
                 <option value="{{ $hour }}" @selected((string) old('hour', $defaults['hour'] ?? '') === (string) $hour)>

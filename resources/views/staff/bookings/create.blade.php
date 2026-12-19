@@ -12,7 +12,7 @@
         <div class="s-container">
             <div class="s-hero-title">
                 <h1>Pesanan baru</h1>
-                <p>Untuk pelanggan datang langsung atau telepon. Tersimpan setelah uang diterima.</p>
+                <p>Catat pesanan dari WhatsApp atau di lokasi setelah menerima pembayaran.</p>
             </div>
 
             @include('staff.partials.date-picker', ['route' => 'staff.bookings.create', 'params' => ['lapangan' => $court?->id], 'allowPast' => false])
@@ -42,7 +42,7 @@
             <input type="hidden" name="duration" id="duration" value="{{ old('duration', 1) }}">
 
             <fieldset class="field s-step-sec">
-                <legend>1. Ketuk jam main <span class="hint">{{ rupiah($court->hourly_rate) }}/jam. Bisa pilih beberapa jam berurutan.</span></legend>
+                <legend>1. Pilih jam main <span class="hint">{{ rupiah($court->hourly_rate) }}/jam. Bisa pilih beberapa jam berurutan.</span></legend>
                 <div class="staff-slots tnum">
                     @foreach ($slots as $slot)
                         @if ($slot['status'] === 'available')
@@ -79,7 +79,7 @@
             </div>
 
             <fieldset class="field s-step-sec" data-field="pembayaran">
-                <legend>3. Uang yang diterima sekarang</legend>
+                <legend>3. Pembayaran yang diterima</legend>
                 <div class="money-choice tnum">
                     <label>
                         <input type="radio" name="pembayaran" value="dp" @checked(old('pembayaran') === 'dp') required>
@@ -94,20 +94,24 @@
             </fieldset>
 
             <fieldset class="field s-step-sec" data-field="cara">
-                <legend>4. Dibayar pakai</legend>
+                <legend>4. Cara pembayaran</legend>
                 <div class="money-choice">
                     <label>
                         <input type="radio" name="cara" value="tunai" @checked(old('cara') === 'tunai') required>
-                        <span>Tunai <small>uang fisik di meja</small></span>
+                        <span>Tunai <small>Uang diterima langsung</small></span>
                     </label>
                     <label>
                         <input type="radio" name="cara" value="qris" @checked(old('cara') === 'qris')>
-                        <span>QRIS <small>cek uang masuk dulu</small></span>
+                        <span>QRIS <small>Periksa riwayat QRIS</small></span>
                     </label>
                 </div>
                 <span class="s-field-err" id="err-cara" role="alert" hidden></span>
             </fieldset>
 
+            <div class="walkin-review" hidden id="order-review">
+                <strong>{{ $court->name }}</strong>
+                <span id="order-time"></span>
+            </div>
             <button class="btn btn-lg btn-block btn-success" type="submit" id="save" data-loading-text="Menyimpan pesanan...">Simpan pesanan</button>
         </form>
 
@@ -157,6 +161,14 @@
                     document.querySelector('[data-money="lunas"]').textContent = on.length ? rupiah(total) : '-';
                     document.getElementById('hour').value = on.length ? on[0].dataset.hour : '';
                     document.getElementById('duration').value = on.length || 1;
+                    var review = document.getElementById('order-review');
+                    review.hidden = !on.length;
+                    if (on.length) {
+                        var dateLabel = on[0].dataset.hour === '0'
+                            ? @js(tanggal($date->addDay())) : @js(tanggal($date));
+                        document.getElementById('order-time').textContent = dateLabel + ' · ' +
+                            on[0].dataset.start + ' - ' + on[on.length - 1].dataset.end + ' WIB · ' + rupiah(total);
+                    }
                     pickedEl.classList.remove('is-error');
                     pickedEl.classList.toggle('has-pick', on.length > 0);
                     pickedEl.textContent = on.length
@@ -172,6 +184,36 @@
 
                 var nameIn = document.getElementById('customer_name');
                 var phoneIn = document.getElementById('customer_phone');
+                // Hanya untuk satu perpindahan tanggal/lapangan di tab dan akun yang sama.
+                // Data penyewa tidak masuk URL. Jam dan pembayaran harus dipilih kembali.
+                var draftKey = 'walkin-switch-' + @js(auth()->id());
+                try {
+                    var draft = JSON.parse(sessionStorage.getItem(draftKey));
+                    sessionStorage.removeItem(draftKey);
+                    if (draft && draft.to === location.href && draft.until > Date.now()) {
+                        nameIn.value = draft.name;
+                        phoneIn.value = draft.phone;
+                    }
+                } catch (err) { /* Penyimpanan tab tidak tersedia. */ }
+                function carryContact(url) {
+                    if (!nameIn.value && !phoneIn.value) return;
+                    try {
+                        sessionStorage.setItem(draftKey, JSON.stringify({
+                            to: url, name: nameIn.value, phone: phoneIn.value, until: Date.now() + 30000
+                        }));
+                    } catch (err) { /* Navigasi biasa masih berfungsi. */ }
+                }
+                document.querySelectorAll('.date-chips a, .court-tabs a').forEach(function (link) {
+                    link.addEventListener('click', function (event) {
+                        if (!event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                            carryContact(link.href);
+                        }
+                    });
+                });
+                document.getElementById('tanggal-kalender').addEventListener('change', function (event) {
+                    var calendar = event.target.form;
+                    if (event.target.value) carryContact(calendar.action + '?' + new URLSearchParams(new FormData(calendar)));
+                }, true);
                 nameIn.addEventListener('input', function () { if (nameIn.value.trim()) setErr('customer_name', ''); });
                 phoneIn.addEventListener('input', function () { if (phoneIn.value.trim()) setErr('customer_phone', ''); });
                 form.querySelectorAll('input[name="pembayaran"]').forEach(function (r) {
@@ -190,6 +232,9 @@
                     }
                     if (!nameIn.value.trim()) {
                         setErr('customer_name', 'Nama pemesan wajib diisi.');
+                        firstBad = firstBad || nameIn;
+                    } else if (nameIn.value.trim().length < 2) {
+                        setErr('customer_name', 'Nama minimal 2 karakter.');
                         firstBad = firstBad || nameIn;
                     } else { setErr('customer_name', ''); }
                     var norm = normPhone(phoneIn.value);

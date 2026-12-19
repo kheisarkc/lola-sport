@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -63,7 +64,10 @@ class PaymentService
         return $this->lock->run($booking->court_id, function () use ($booking, $amount, $staff, $method) {
             $current = $this->lockedBooking($booking);
             if ($current->hasPendingPayment()) {
-                throw RuleViolation::because('Verifikasi dulu bukti yang masih menunggu sebelum mencatat tunai.');
+                throw RuleViolation::because('Verifikasi dulu bukti yang masih menunggu sebelum mencatat pelunasan di tempat.');
+            }
+            if ($current->source === BookingSource::Website && $current->paidAmount() === 0) {
+                throw RuleViolation::because('Pembayaran pertama pesanan web harus melalui QRIS dengan bukti dari pelanggan.');
             }
             $this->ensureAmountAllowed($current, $amount);
 
@@ -124,7 +128,7 @@ class PaymentService
             if ($current->paidAmount() === 0) {
                 $current->update([
                     'status' => BookingStatus::Cancelled,
-                    'note' => 'Bukti DP ditolak: '.$reason,
+                    'note' => ($pending->amount >= $current->total ? 'Bukti pembayaran penuh ditolak: ' : 'Bukti DP ditolak: ').$reason,
                 ]);
             }
             $this->audit->record($current, $staff, 'payment_rejected', ['payment_id' => $pending->id, 'reason' => $reason]);

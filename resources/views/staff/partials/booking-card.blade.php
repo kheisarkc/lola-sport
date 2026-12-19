@@ -8,7 +8,7 @@
         default => 'pay-dp',
     };
 @endphp
-<article class="booking-card">
+<article class="booking-card" id="pesanan-{{ $booking->code }}">
     <a class="booking-card-head" href="{{ route('staff.bookings.show', $booking) }}">
         <div class="booking-card-top">
             <span class="booking-card-time tnum">
@@ -23,7 +23,9 @@
             <span class="booking-card-who">{{ $booking->customer_name }} · <span class="tnum">{{ $booking->customer_phone }}</span></span>
             <span class="booking-card-tags">
                 <x-status :status="$booking->status" />
-                <span class="badge badge-money {{ $payClass }}">{{ $booking->paymentLabel() }}</span>
+                @unless ($booking->status === \App\Enums\BookingStatus::Review)
+                    <span class="badge badge-money {{ $payClass }}">{{ $booking->paymentLabel() }}</span>
+                @endunless
                 <span class="booking-card-code">{{ $booking->code }}</span>
             </span>
         @endif

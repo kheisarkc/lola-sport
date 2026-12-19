@@ -70,7 +70,7 @@ class OwnerSummary
                 'qris_counter' => (int) $qris->whereNull('proof_path')->sum('amount'),
             ],
             'by_kind' => $report['by_kind'],
-            'forfeited' => ['total' => (int) $forfeited->sum('amount'), 'count' => $forfeited->count()],
+            'forfeited' => ['total' => (int) $forfeited->sum('amount'), 'count' => $forfeited->pluck('booking_id')->unique()->count()],
             'by_staff' => $this->byStaff($payments),
             'daily' => $report['daily'],
             'peak_hours' => $this->peakHours($played),

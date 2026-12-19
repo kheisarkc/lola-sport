@@ -20,6 +20,7 @@
 @endsection
 
 @section('content')
+    <p class="small muted">Filter tanggal mengikuti waktu uang diterima. DP dan pelunasan tercatat terpisah dengan kode pesanan yang sama.</p>
     <nav class="group-chips" aria-label="Saring transaksi">
         @foreach (\App\Http\Controllers\Owner\RevenueController::FILTERS as $key => $label)
             <a href="{{ route('owner.transactions', $period->query() + ($key === 'semua' ? [] : ['cara' => $key])) }}"
@@ -31,7 +32,7 @@
 
     <div class="o-tx-bar tnum">
         <div class="tx-total">
-            <span>{{ $transactions->count() }} transaksi</span>
+            <span>{{ $transactions->count() }} transaksi · {{ $transactions->pluck('booking_id')->unique()->count() }} pesanan</span>
             <strong>{{ rupiah($total) }}</strong>
         </div>
         <a class="btn btn-outline o-export-btn" href="{{ route('owner.transactions.export', $period->query() + $filterParams) }}">

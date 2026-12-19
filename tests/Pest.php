@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\BookingSource;
 use App\Models\Booking;
 use App\Models\Court;
 use App\Models\User;
+use App\Services\ReservationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -68,6 +70,16 @@ function bookAsCustomer(array $overrides = []): Booking
     test()->post('/pesan', reservationInput($overrides))->assertRedirect();
 
     return Booking::query()->latest('id')->firstOrFail();
+}
+
+/**
+ * Reservasi di meja sebelum pegawai mencatat uang, seperti langkah awal BookingController::store.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function counterBooking(array $overrides = []): Booking
+{
+    return app(ReservationService::class)->create(reservationInput($overrides), BookingSource::Staff, staff());
 }
 
 function proofFile(): UploadedFile

@@ -110,14 +110,6 @@
                     <x-icon name="chevron-right" class="s-card-arrow" />
                 </a>
             </nav>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="btn btn-lg btn-block btn-danger" data-loading-text="Keluar...">
-                    <x-icon name="log-out" class="s-btn-ico" />
-                    Keluar
-                </button>
-            </form>
         </aside>
     </div>
 @endsection

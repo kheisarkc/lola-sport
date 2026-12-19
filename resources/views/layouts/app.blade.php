@@ -147,10 +147,20 @@
                     <span class="brand-text">Lola Sport <small>{{ auth()->user()->role->label() }}</small></span>
                 </a>
                 @if ($isWorkspace)
-                    <a class="s-user-pill" href="{{ route('account.edit') }}" title="Buka Akun saya">
-                        <x-icon name="user" class="s-user-pill-ico" />
-                        <span>{{ auth()->user()->name }}</span>
-                    </a>
+                    <div class="workspace-actions">
+                        <a class="s-user-pill" href="{{ route('account.edit') }}" title="{{ auth()->user()->name }}">
+                            <x-icon name="user" class="s-user-pill-ico" />
+                            <span>Akun saya</span>
+                        </a>
+                        @if ($isOwner && ! request()->routeIs('account.*'))
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="owner-signout" data-loading-text="Keluar...">
+                                    <x-icon name="log-out" class="s-ico-sm" /> Keluar
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 @endif
             @else
                 <a class="brand" href="{{ route('schedule') }}">
@@ -191,20 +201,26 @@
 
     @if (auth()->user()?->isStaff())
         {{-- Menu pegawai di bawah layar: selalu terlihat dan mudah dijangkau jempol. --}}
-        @php $waiting = \App\Models\Payment::waitingCount(); @endphp
+        @php
+            $waiting = $waiting ?? \App\Models\Payment::waitingCount();
+            $detailParams = request()->routeIs('staff.bookings.show') && isset($booking)
+                ? ['tanggal' => $booking->play_date->format('Y-m-d')] : [];
+            $newOrderParams = request()->routeIs('staff.schedule', 'staff.bookings.create') && isset($date)
+                ? ['tanggal' => $date->format('Y-m-d')] : $detailParams;
+        @endphp
         <nav class="bottom-nav" aria-label="Menu pegawai">
-            <a href="{{ route('staff.schedule') }}" @class(['active' => request()->routeIs('staff.schedule', 'staff.bookings.show')])>
+            <a href="{{ route('staff.schedule', $detailParams) }}" @class(['active' => request()->routeIs('staff.schedule', 'staff.bookings.show')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-                Hari ini
+                Jadwal
             </a>
             <a href="{{ route('staff.payments.index') }}" @class(['active' => request()->routeIs('staff.payments.*')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
-                Cek bayar
+                Cek bukti
                 @if ($waiting > 0)<span class="nav-count" aria-label="{{ $waiting }} menunggu">{{ $waiting }}</span>@endif
             </a>
-            <a href="{{ route('staff.bookings.create') }}" @class(['active' => request()->routeIs('staff.bookings.create')])>
+            <a href="{{ route('staff.bookings.create', $newOrderParams) }}" @class(['active' => request()->routeIs('staff.bookings.create')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-                Pesanan
+                Pesan baru
             </a>
             <a href="{{ route('staff.more') }}" @class(['active' => request()->routeIs('staff.more', 'staff.blocks.*', 'account.*')])>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
@@ -227,7 +243,7 @@
                 Penjaga
             </a>
             <a href="{{ route('owner.courts.index') }}" @class(['active' => request()->routeIs('owner.courts.*', 'account.*')])>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.4 1.9 1.1 2.4-.7 2 3.5-1.8 1.8v3.8l1.8 1.8-2 3.5-2.4-.7-1.9 1.1L14 22h-4l-.6-2.4-1.9-1.1-2.4.7-2-3.5 1.8-1.8v-3.8L3.1 8.3l2-3.5 2.4.7 1.9-1.1z"/><circle cx="12" cy="12" r="3.3"/></svg>
                 Pengaturan
             </a>
         </nav>

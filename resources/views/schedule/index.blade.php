@@ -77,6 +77,34 @@
 @section('content')
     <x-my-bookings :bookings="$myBookings" />
 
+    <details class="c-howto c-howto-top">
+        <summary class="c-howto-sum">
+            <span class="c-howto-ico" aria-hidden="true"><x-icon name="info" class="c-ico-sm" /></span>
+            <span class="c-howto-head">
+                <strong class="c-howto-title" id="cara-pesan">Cara pesan &amp; aturan DP</strong>
+                <span class="c-howto-brief tnum">DP {{ $setting->dp_percent }}% atau lunas · kirim bukti QRIS maks {{ $setting->hold_minutes }} menit</span>
+            </span>
+            <span class="c-howto-toggle">
+                <span>Detail</span>
+                <x-icon name="chevron-down" class="c-chev" />
+            </span>
+        </summary>
+        <dl class="c-howto-rules" aria-labelledby="cara-pesan">
+            <div class="c-howto-item">
+                <dt>1. Pilih jam kosong</dt>
+                <dd>Pilih satu atau beberapa jam berurutan di satu lapangan, lalu tekan Lanjut.</dd>
+            </div>
+            <div class="c-howto-item">
+                <dt>2. Bayar DP {{ $setting->dp_percent }}% atau lunas</dt>
+                <dd>Kirim bukti bayar QRIS maksimal {{ $setting->hold_minutes }} menit agar slot tetap terkunci.</dd>
+            </div>
+            <div class="c-howto-item">
+                <dt>3. Datang dan main</dt>
+                <dd>Tunjukkan kode booking ke pegawai. Sisa pembayaran bisa lewat web atau tunai di tempat.</dd>
+            </div>
+        </dl>
+    </details>
+
     <div class="c-sheet-head" id="pilih-lapangan">
         @if ($sports->count() > 1)
             <div class="c-pills" role="group" aria-label="Pilih cabang olahraga">
@@ -145,7 +173,7 @@
                             @if ($available > 0)
                                 <span class="c-avail">{{ $available }} jam kosong{{ $firstAvailStart ? ' · mulai '.$firstAvailStart : '' }}</span>
                             @else
-                                <span class="c-avail is-zero">Penuh hari ini</span>
+                                <span class="c-avail is-zero">Tidak ada jam kosong</span>
                             @endif
                         </div>
                     </div>
@@ -164,7 +192,7 @@
                         <div class="c-court-full">
                             <span>Semua jadwal {{ $court->name }} di tanggal ini sudah penuh.</span>
                             @if ($hasNextDate)
-                                <a class="c-btn c-btn-outline c-btn-sm" href="{{ route('schedule', ['tanggal' => $nextDate->format('Y-m-d')]) }}">
+                                <a data-next-date class="c-btn c-btn-outline c-btn-sm" href="{{ route('schedule', ['tanggal' => $nextDate->format('Y-m-d')]) }}">
                                     Lihat besok
                                     <x-icon name="arrow-right" class="c-ico-xs" />
                                 </a>
@@ -243,24 +271,6 @@
     @empty
         <div class="c-empty">Belum ada lapangan yang aktif.</div>
     @endforelse
-
-    <section class="c-howto" aria-labelledby="cara-pesan">
-        <h2 class="c-howto-title" id="cara-pesan">Cara pesan &amp; aturan DP</h2>
-        <dl class="c-howto-rules">
-            <div class="c-howto-item">
-                <dt>Pilih jam kosong</dt>
-                <dd>Pilih satu atau beberapa jam berurutan di satu lapangan, lalu tekan Lanjut.</dd>
-            </div>
-            <div class="c-howto-item">
-                <dt>Bayar DP {{ $setting->dp_percent }}% atau lunas</dt>
-                <dd>Kirim bukti bayar QRIS maksimal {{ $setting->hold_minutes }} menit agar slot tetap terkunci.</dd>
-            </div>
-            <div class="c-howto-item">
-                <dt>Datang dan main</dt>
-                <dd>Tunjukkan kode booking ke penjaga. Sisa pembayaran bisa lewat web atau tunai di tempat.</dd>
-            </div>
-        </dl>
-    </section>
 @endsection
 
 @section('bottom-bar')
@@ -385,6 +395,25 @@
                 });
             });
 
+            // Bawa filter ke tanggal lain, tanpa membawa pilihan jam reservasi.
+            var dateLinks = document.querySelectorAll('a.c-day, a.c-cal-day, a[data-next-date]');
+            function syncDates() {
+                var filters = new URLSearchParams();
+                if (currentSport !== 'semua') filters.set('olahraga', currentSport);
+                cards.forEach(function (card) {
+                    var active = card.querySelector('.c-period-tab.active');
+                    if (active && active.dataset.periodFilter !== 'all') {
+                        filters.set('waktu_' + card.dataset.courtId, active.dataset.periodFilter);
+                    }
+                });
+                dateLinks.forEach(function (link) {
+                    var url = new URL(link.href);
+                    var date = url.searchParams.get('tanggal');
+                    url.search = filters.toString();
+                    url.searchParams.set('tanggal', date);
+                    link.href = url.href;
+                });
+            }
             document.querySelectorAll('.c-period-tabs').forEach(function (group) {
                 var body = group.closest('.c-court-body');
                 var tabs = group.querySelectorAll('.c-period-tab');
@@ -400,6 +429,7 @@
                         periods.forEach(function (p) {
                             p.hidden = target !== 'all' && p.dataset.periodGroup !== target;
                         });
+                        syncDates();
                     });
                 });
             });
@@ -427,6 +457,7 @@
                     if (trg) trg.setAttribute('aria-expanded', 'true');
                 }
                 updateHiddenBanner();
+                syncDates();
             }
 
             chips.forEach(function (chip) {
@@ -533,6 +564,17 @@
 
             // Pulihkan pilihan jam saat pelanggan kembali dari /pesan lewat tautan Ubah jam.
             var params = new URLSearchParams(location.search);
+            if (Array.from(chips).some(function (chip) { return chip.dataset.sport === params.get('olahraga'); })) {
+                applySportFilter(params.get('olahraga'));
+            }
+            cards.forEach(function (card) {
+                var time = params.get('waktu_' + card.dataset.courtId);
+                if (!time) return;
+                var tab = Array.from(card.querySelectorAll('.c-period-tab')).find(function (t) {
+                    return t.dataset.periodFilter === time;
+                });
+                if (tab) tab.click();
+            });
             var firstParam = links.filter(function (l) {
                 return l.dataset.court === params.get('lapangan') && l.dataset.hour === params.get('jam');
             })[0];

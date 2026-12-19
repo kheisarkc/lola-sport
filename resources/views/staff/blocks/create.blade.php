@@ -10,7 +10,7 @@
             </a>
             <div class="s-hero-title">
                 <h1>Tutup lapangan</h1>
-                <p>Jam yang ditutup tampil "Ditutup" di jadwal pelanggan dan tidak bisa dipesan.</p>
+                <p>Pilih jam yang tidak bisa dipesan selama perawatan atau acara.</p>
             </div>
         </div>
     </section>
@@ -23,13 +23,13 @@
             @include('staff.partials.slot-fields', ['defaults' => ['date' => $today->format('Y-m-d')]])
             <div class="field" data-field="reason">
                 <label for="reason">Alasan</label>
-                <input id="reason" name="reason" value="{{ old('reason') }}" placeholder="Alasan tutup, mis. perbaikan rumput" required maxlength="200">
+                <input id="reason" name="reason" value="{{ old('reason') }}" placeholder="Contoh: perawatan rumput" required maxlength="200">
                 <span class="s-field-err" id="err-reason" role="alert" hidden>Alasan penutupan wajib diisi.</span>
             </div>
             <button class="btn btn-lg btn-block" type="submit" data-loading-text="Menyimpan...">Tutup lapangan</button>
         </form>
     </section>
-    <p class="small muted s-foot-hint">Untuk membuka lagi, buka kartunya di Hari ini lalu tekan "Buka lapangan lagi".</p>
+    <p class="small muted s-foot-hint">Untuk membuka kembali, pilih tanggal penutupan di menu Jadwal, lalu pilih "Buka lapangan lagi".</p>
 
     <script>
         (function () {

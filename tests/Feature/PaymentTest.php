@@ -101,19 +101,23 @@ it('requires a reason to reject and cancels the booking when the first DP proof 
 
 it('keeps a confirmed booking confirmed when a settlement proof is rejected', function () {
     $booking = bookAsCustomer();
-    $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
+    $this->post("/reservasi/{$booking->code}/bayar", ['amount' => 130000, 'proof' => proofFile()])->assertSessionHasNoErrors();
+    $this->actingAs(staff())->post('/pegawai/pembayaran/'.$booking->payments()->firstOrFail()->id.'/terima')->assertSessionHasNoErrors();
     auth()->logout();
     sendProof($booking, 130000);
 
+    $this->get("/reservasi/{$booking->code}")->assertSee('Jangan bayar lagi')->assertDontSee('Kirim bukti pelunasan');
     $settlement = Payment::query()->where('status', PaymentStatus::Pending)->firstOrFail();
     $this->actingAs(staff())->post("/pegawai/pembayaran/{$settlement->id}/tolak", ['reason' => 'Bukti buram']);
+    auth()->logout();
+    $this->get("/reservasi/{$booking->code}")->assertSee('Bukti pelunasan ditolak')->assertSee('Kirim bukti pelunasan');
 
     expect($booking->refresh()->status)->toBe(BookingStatus::Confirmed)
         ->and($booking->paidAmount())->toBe(130000);
 });
 
 it('records cash immediately as received money', function () {
-    $booking = bookAsCustomer();
+    $booking = counterBooking();
     $this->actingAs(staff());
 
     $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 50000])->assertSessionHasErrors('aturan');
@@ -143,3 +147,30 @@ it('refuses payments for expired reservations', function () {
     sendProof($booking, 130000)->assertSessionHasErrors('aturan');
     expect($booking->refresh()->status)->toBe(BookingStatus::Expired);
 });
+
+it('requires an online proof for the first payment of a website booking', function (string $method) {
+    $booking = bookAsCustomer();
+    $this->actingAs(staff())->get("/pegawai/reservasi/{$booking->code}")
+        ->assertDontSee('Pelanggan bayar langsung di tempat')->assertSee('bukti QRIS lewat web');
+    foreach ([130000, 260000] as $amount) {
+        $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => $amount, 'cara' => $method])
+            ->assertSessionHasErrors('aturan');
+    }
+    expect($booking->payments()->count())->toBe(0);
+})->with(['tunai', 'qris']);
+
+it('separates a website DP from the settlement and counts both on the date received', function (string $method) {
+    $booking = bookAsCustomer();
+    sendProof($booking, 130000)->assertSessionHasNoErrors();
+    $payment = $booking->payments()->firstOrFail();
+    $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => $method])
+        ->assertSessionHasErrors('aturan');
+    $this->post("/pegawai/pembayaran/{$payment->id}/terima")->assertSessionHas('receipt.code', $booking->code);
+    $this->get('/pegawai/verifikasi')->assertSee('DP QRIS Rp130.000 diterima')->assertSee('tanggal=2026-11-12#pesanan-'.$booking->code);
+    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => $method])->assertSessionHasNoErrors();
+    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => $method])->assertSessionHasErrors('aturan');
+    expect($booking->paidAmount())->toBe(260000)->and($booking->remainingAmount())->toBe(0);
+    $this->actingAs(owner())->get('/pemilik/transaksi?periode=hari-ini')
+        ->assertSee('2 transaksi · 1 pesanan')->assertSee('Rp260.000');
+    $this->get('/pemilik/transaksi?dari=2026-11-12&sampai=2026-11-12')->assertSee('0 transaksi');
+})->with(['tunai', 'qris']);

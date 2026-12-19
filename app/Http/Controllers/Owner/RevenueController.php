@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class RevenueController extends Controller
 {
-    public const FILTERS = ['semua' => 'Semua', 'tunai' => 'Tunai', 'qris' => 'QRIS', 'hangus' => 'DP hangus'];
+    public const FILTERS = ['semua' => 'Semua', 'tunai' => 'Tunai', 'qris' => 'QRIS', 'hangus' => 'Hangus'];
 
     public function index(Request $request, OwnerSummary $summary): View
     {

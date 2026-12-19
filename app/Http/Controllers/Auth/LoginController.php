@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,11 @@ class LoginController extends Controller
                 ->with('warning', 'Kamu masuk dengan kata sandi sementara. Buat kata sandi baru dulu.');
         }
 
-        return redirect()->intended($user->homeUrl());
+        $destination = $user->isStaff() && Payment::waitingCount() > 0
+            ? route('staff.payments.index')
+            : $user->homeUrl();
+
+        return redirect()->intended($destination);
     }
 
     public function destroy(Request $request): RedirectResponse

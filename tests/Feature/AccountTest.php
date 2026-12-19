@@ -73,7 +73,7 @@ it('resets a forgotten staff password to a new temporary one', function () {
 
 it('deactivates instead of deleting: no login, active session ends, name stays in history', function () {
     $staff = staff();
-    $booking = bookAsCustomer();
+    $booking = counterBooking();
     $this->actingAs($staff)->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
 
     $this->actingAs(owner())->post("/pemilik/akun/{$staff->id}/status")->assertRedirect('/pemilik/akun');

@@ -6,7 +6,6 @@
 @php
     $paid = $booking->paidAmount();
     $remaining = $booking->total - $paid;
-    $hasProof = $booking->hasPendingPayment();
     $active = $booking->status->isActive();
     // Pesan siap kirim berisi kode booking: juga dipakai saat pelanggan lupa kode (hanya ke nomor di pesanan).
     $wa = 'https://wa.me/62'.substr((string) $booking->customer_phone, 1).'?text='.rawurlencode(
@@ -38,7 +37,7 @@
             <div class="booking-card-tags s-hero-tags">
                 <span class="booking-card-code">{{ $booking->code }}</span>
                 <x-status :status="$booking->status" />
-                @unless ($booking->isBlock())
+                @unless ($booking->isBlock() || $booking->status === BookingStatus::Review)
                     <span class="badge badge-money {{ $payClass }}">{{ $booking->paymentLabel() }}</span>
                 @endunless
             </div>
@@ -49,36 +48,6 @@
 @section('content')
     <div class="s-detail-grid">
         <div class="s-detail-main">
-            <div class="detail-action">
-                @include('staff.partials.next-action', ['booking' => $booking])
-
-                @if ($booking->status === BookingStatus::Pending && $paid === 0 && ! $hasProof)
-                    {{-- Pelanggan web datang dan membayar langsung di meja sebelum batas waktu. --}}
-                    <details class="reject">
-                        <summary class="btn btn-block btn-outline">Pelanggan bayar langsung di tempat</summary>
-                        <form method="POST" action="{{ route('staff.payments.cash', $booking) }}" class="card s-inline-pay-form"
-                              onsubmit="return confirm('Uangnya sudah diterima?');">
-                            @csrf
-                            <fieldset class="field">
-                                <legend>Uang yang diterima</legend>
-                                <div class="money-choice tnum">
-                                    <label><input type="radio" name="amount" value="{{ $booking->minimum_dp }}" required><span>DP <strong>{{ rupiah($booking->minimum_dp) }}</strong></span></label>
-                                    <label><input type="radio" name="amount" value="{{ $remaining }}"><span>Lunas <strong>{{ rupiah($remaining) }}</strong></span></label>
-                                </div>
-                            </fieldset>
-                            <fieldset class="field">
-                                <legend>Dibayar pakai</legend>
-                                <div class="money-choice">
-                                    <label><input type="radio" name="cara" value="tunai" required><span>Tunai</span></label>
-                                    <label><input type="radio" name="cara" value="qris"><span>QRIS</span></label>
-                                </div>
-                            </fieldset>
-                            <button class="btn btn-lg btn-block btn-success" type="submit" data-loading-text="Menyimpan...">Simpan pembayaran</button>
-                        </form>
-                    </details>
-                @endif
-            </div>
-
             <section class="card">
                 <h2>Ringkasan pesanan</h2>
                 <dl class="summary tnum">
@@ -105,6 +74,12 @@
                 </dl>
             </section>
 
+            @if ($active && ! $booking->isBlock())
+                <div class="detail-action">
+                    @include('staff.partials.next-action', ['booking' => $booking, 'inDetail' => true])
+                </div>
+            @endif
+
             @if ($booking->isBlock())
                 @if ($active)
                     <form method="POST" action="{{ route('staff.bookings.cancel', $booking) }}"
@@ -121,7 +96,7 @@
                     </a>
                     <p class="small muted s-wa-hint">Pesan sudah berisi kode booking. Pelanggan lupa kode? Kirim hanya ke nomor ini, bukan ke nomor lain yang meminta.</p>
 
-                    @if ($booking->status === BookingStatus::Confirmed && $booking->starts_at->isPast())
+                    @if ($booking->status === BookingStatus::Confirmed && $booking->starts_at->isPast() && ($remaining > 0 || $booking->ends_at->isFuture()))
                         <form method="POST" action="{{ route('staff.bookings.no-show', $booking) }}"
                               onsubmit="return confirm({{ Js::from($booking->customer_name.' tidak datang? Uang yang sudah dibayar tidak dikembalikan.') }});">
                             @csrf
@@ -155,16 +130,20 @@
                     @if ($booking->payments->isEmpty())
                         <p class="muted">Belum ada pembayaran.</p>
                     @else
+                        @php $received = 0; @endphp
                         <ul class="pay-list tnum">
                             @foreach ($booking->payments as $payment)
                                 <li>
                                     <div>
-                                        <strong>{{ rupiah($payment->amount) }}</strong> · {{ $payment->method->label() }}
-                                        @if ($payment->proof_path)
-                                            · <a href="{{ route('staff.payments.proof', $payment) }}" target="_blank" rel="noopener">lihat bukti</a>
+                                        <strong>{{ $received > 0 ? 'Pelunasan' : ($payment->amount >= $booking->total ? 'Bayar penuh' : 'DP') }} {{ rupiah($payment->amount) }}</strong> · {{ $payment->method->label() }}{{ $payment->method === \App\Enums\PaymentMethod::Qris && ! $payment->proof_path ? ' di tempat' : '' }}
+                                        @if ($payment->status === \App\Enums\PaymentStatus::Approved)
+                                            @php $received += $payment->amount; @endphp
+                                        @endif
+                                        @if ($payment->proof_path && $payment->status !== \App\Enums\PaymentStatus::Pending)
+                                            · <a href="{{ route('staff.payments.proof', $payment) }}" target="_blank" rel="noopener">Buka arsip bukti</a>
                                         @endif
                                         <div class="small muted">
-                                            {{ waktu($payment->created_at) }}@if ($payment->reviewer), diperiksa {{ $payment->reviewer->name }}@endif
+                                            {{ waktu($payment->reviewed_at ?? $payment->created_at) }}@if ($payment->reviewer), diperiksa {{ $payment->reviewer->name }}@endif
                                         </div>
                                         @if ($payment->rejection_reason)<div class="small s-err-text">{{ $payment->rejection_reason }}</div>@endif
                                     </div>

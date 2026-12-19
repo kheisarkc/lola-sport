@@ -53,7 +53,18 @@ class PaymentController extends Controller
     {
         $this->payments->approve($payment, $this->staff($request));
 
-        return redirect()->route('staff.payments.index')->with('success', 'Uang '.rupiah($payment->amount).' dari '.$payment->booking->customer_name.' diterima.');
+        $booking = $payment->booking;
+        $remaining = $booking->remainingAmount();
+        $kind = $payment->amount >= $booking->total ? 'Pembayaran penuh' : ($remaining > 0 ? 'DP' : 'Pelunasan');
+
+        return redirect()->route('staff.payments.index')->with('receipt', [
+            'code' => $booking->code,
+            'name' => $booking->customer_name,
+            'date' => $booking->play_date->format('Y-m-d'),
+            'schedule' => tanggal($booking->play_date).' · '.rentang_jam($booking->starts_at, $booking->ends_at),
+            'message' => $kind.' QRIS '.rupiah($payment->amount).' diterima.',
+            'balance' => $remaining > 0 ? 'Sisa pembayaran '.rupiah($remaining).'.' : 'Lunas.',
+        ]);
     }
 
     public function reject(Request $request, Payment $payment): RedirectResponse
@@ -64,7 +75,12 @@ class PaymentController extends Controller
         );
         $this->payments->reject($payment, $this->staff($request), $data['reason']);
 
-        return redirect()->route('staff.payments.index')->with('success', 'Bukti ditolak. Pelanggan bisa mengirim ulang.');
+        $booking = $payment->booking;
+        $result = $booking->paidAmount() === 0
+            ? 'Pesanan dibatalkan dan jamnya tersedia kembali.'
+            : 'DP tetap diterima. Pelanggan bisa mengirim ulang bukti pelunasan.';
+
+        return redirect()->route('staff.payments.index')->with('warning', 'Bukti '.$booking->code.' ditolak. '.$result);
     }
 
     public function cash(Request $request, Booking $booking): RedirectResponse
@@ -76,7 +92,7 @@ class PaymentController extends Controller
         $method = ($data['cara'] ?? 'tunai') === 'qris' ? PaymentMethod::Qris : PaymentMethod::Cash;
         $this->payments->recordCash($booking, (int) $data['amount'], $this->staff($request), $method);
 
-        return back()->with('success', $method->label().' '.rupiah((int) $data['amount']).' dicatat.');
+        return back()->with('success', $booking->code.' lunas. Pelunasan '.($method === PaymentMethod::Qris ? 'QRIS di tempat' : 'tunai').' '.rupiah((int) $data['amount']).' dicatat.');
     }
 
     private function staff(Request $request): User

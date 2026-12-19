@@ -52,14 +52,6 @@
                         <button class="btn btn-outline btn-block" type="submit" data-loading-text="Menyimpan...">Simpan data</button>
                     </form>
                 </section>
-
-                <form method="POST" action="{{ route('logout') }}" class="s-acc-logout">
-                    @csrf
-                    <button type="submit" class="btn btn-lg btn-block btn-danger" data-loading-text="Keluar...">
-                        <x-icon name="log-out" class="s-btn-ico" />
-                        Keluar
-                    </button>
-                </form>
             </div>
         @endunless
 
@@ -109,17 +101,15 @@
                     <button class="btn btn-lg btn-block" type="submit" data-loading-text="Menyimpan...">Simpan kata sandi baru</button>
                 </form>
             </section>
-
-            @if ($forced)
-                <form method="POST" action="{{ route('logout') }}" class="s-acc-logout">
-                    @csrf
-                    <button type="submit" class="btn btn-lg btn-block btn-danger" data-loading-text="Keluar...">
-                        <x-icon name="log-out" class="s-btn-ico" />
-                        Keluar
-                    </button>
-                </form>
-            @endif
         </div>
+
+        <form method="POST" action="{{ route('logout') }}" class="s-acc-logout">
+            @csrf
+            <button type="submit" class="btn btn-lg btn-block btn-danger" data-loading-text="Keluar...">
+                <x-icon name="log-out" class="s-btn-ico" />
+                Keluar
+            </button>
+        </form>
     </div>
 
     <script>

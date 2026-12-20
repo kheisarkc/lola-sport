@@ -4,7 +4,6 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 // UC-03, UC-08, UC-09, KF-06, KF-12, KF-13, KNF-05
 
@@ -19,10 +18,12 @@ function sendProof($booking, int $amount, ?UploadedFile $file = null)
 it('stores the proof privately and counts nothing until a staff member approves it', function () {
     $booking = bookAsCustomer(); // total 260.000, DP 130.000
 
-    sendProof($booking, 130000)->assertSessionHasNoErrors();
+    sendProof($booking, 130000, UploadedFile::fake()->createWithContent('bukti.pdf', "%PDF-1.4\0isi bukti"))
+        ->assertSessionHasNoErrors();
 
     $payment = Payment::query()->firstOrFail();
-    Storage::disk('local')->assertExists($payment->proof_path);
+    expect($payment->proof->bytes())->toBe("%PDF-1.4\0isi bukti")
+        ->and($payment->proof->mime)->toBe('application/pdf');
     expect($payment->status)->toBe(PaymentStatus::Pending)
         ->and($booking->refresh()->status)->toBe(BookingStatus::Review)
         ->and($booking->paidAmount())->toBe(0);
@@ -133,7 +134,9 @@ it('shows proof files only to staff', function () {
 
     $this->get("/pegawai/pembayaran/{$payment->id}/bukti")->assertRedirect('/masuk');
     $this->actingAs(owner())->get("/pegawai/pembayaran/{$payment->id}/bukti")->assertForbidden();
-    $this->actingAs(staff())->get("/pegawai/pembayaran/{$payment->id}/bukti")->assertOk();
+    $this->actingAs(staff())->get("/pegawai/pembayaran/{$payment->id}/bukti")
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
 });
 
 it('refuses payments for expired reservations', function () {

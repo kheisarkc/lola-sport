@@ -86,7 +86,9 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            // Di Vercel, integrasi Neon mengisi kedua DATABASE_URL. Koneksi langsung didahulukan: lewat pooler
+            // (PgBouncer) transaksi Laravel gagal dengan SQLSTATE 25P02, termasuk login, pesanan, dan pembayaran.
+            'url' => env('DB_URL') ?: env('DATABASE_URL_UNPOOLED') ?: env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '55433'),
             'database' => env('DB_DATABASE', 'lola_demo'),

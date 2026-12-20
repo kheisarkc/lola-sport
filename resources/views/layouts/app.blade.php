@@ -123,7 +123,7 @@
                 @auth
                     <a class="c-staff-link" href="{{ auth()->user()->homeUrl() }}">Kembali ke panel {{ strtolower(auth()->user()->role->label()) }}</a>
                 @else
-                    <a class="c-staff-link" href="{{ route('login') }}">Masuk pegawai</a>
+                    <a class="c-staff-link" href="{{ route('login') }}">Masuk</a>
                 @endauth
             </div>
         </div>
@@ -152,6 +152,10 @@
                         <span>{{ auth()->user()->name }}</span>
                     </a>
                 @endif
+                <form class="topbar-logout" method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-outline btn-small" aria-label="Keluar dari akun">Keluar</button>
+                </form>
             @else
                 <a class="brand" href="{{ route('schedule') }}">
                     <img class="brand-logo" src="{{ asset('images/logo.webp') }}" alt="" width="40" height="40">
@@ -244,7 +248,7 @@
                 <div class="footer-meta">
                     <span>Prototipe Capstone Kelompok Arto, Telkom University</span>
                     @if (! auth()->check() && ! request()->routeIs('login'))
-                        <a class="staff-link" href="{{ route('login') }}">Masuk pegawai</a>
+                        <a class="staff-link" href="{{ route('login') }}">Masuk</a>
                     @endif
                 </div>
             </div>

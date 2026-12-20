@@ -44,7 +44,12 @@ class LoginController extends Controller
                 ->with('warning', 'Kamu masuk dengan kata sandi sementara. Buat kata sandi baru dulu.');
         }
 
-        return redirect()->intended($user->homeUrl());
+        // Halaman yang dituju sebelum login hanya dipakai bila sesuai peran akun; selain itu ke dashboard peran.
+        $intended = (string) $request->session()->pull('url.intended', '');
+        $prefix = url($user->isOwner() ? '/pemilik' : '/pegawai');
+        $target = $intended === $prefix || str_starts_with($intended, $prefix.'/') ? $intended : $user->homeUrl();
+
+        return redirect()->to($target);
     }
 
     public function destroy(Request $request): RedirectResponse

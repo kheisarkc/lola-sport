@@ -30,3 +30,9 @@ Thumbs.db
 
 # Hasil audit UI lokal
 /anti-slop/
+
+# Vercel CLI
+.vercel
+
+# File sementara Office (mis. ~$dokumen.xlsx)
+~$*

@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -42,6 +43,12 @@ class Payment extends Model
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    /** @return HasOne<PaymentProof, $this> */
+    public function proof(): HasOne
+    {
+        return $this->hasOne(PaymentProof::class);
     }
 
     /** @return BelongsTo<User, $this> */

@@ -33,7 +33,7 @@ it('splits DP, settlement and full payment so the parts always equal the total',
     $booking = bookAsCustomer(); // 260.000
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     Payment::query()->first()->update(['reviewed_at' => CarbonImmutable::parse('2026-11-05 10:00')]);
-    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
+    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'paid_before' => 130000]);
     auth()->logout();
     paidBooking(['hour' => 21], 260000);
 
@@ -64,6 +64,17 @@ it('keeps forfeited DP of cancelled bookings in revenue and ignores pending proo
         ->assertDontSee($other->code);
     $this->get('/pemilik/transaksi?cara=tunai')->assertSee($booking->code);
     $this->get('/pemilik/transaksi?cara=qris')->assertDontSee($booking->code)->assertSee('Belum ada transaksi');
+});
+
+it('counts one cancelled booking even if there are two payments', function () {
+    $booking = bookAsCustomer();
+    $url = "/pegawai/reservasi/{$booking->code}";
+    $this->actingAs(staff())->post($url.'/tunai', ['amount' => 130000])->assertSessionHasNoErrors();
+    $this->post($url.'/tunai', ['amount' => 130000, 'paid_before' => 130000])->assertSessionHasNoErrors();
+    $this->post($url.'/batal')->assertSessionHasNoErrors();
+
+    $this->actingAs(owner())->get('/pemilik')
+        ->assertOk()->assertSee('1 pesanan batal/tidak datang')->assertSee('Rp260.000');
 });
 
 it('shows zero and every day of the period on the dashboard', function () {

@@ -110,7 +110,7 @@ it('records a fully paid walk-in reservation paid with QRIS at the counter', fun
 it('records the remaining payment at the counter in cash or QRIS', function () {
     $booking = bookAsCustomer();
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
-    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => 'qris'])
+    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => 'qris', 'paid_before' => 130000])
         ->assertSessionHasNoErrors()
         ->assertSessionHas('success', 'QRIS Rp130.000 dicatat.');
 
@@ -217,7 +217,7 @@ it('allows check-in only when fully paid and keeps the end time when late', func
     $this->travelTo(now()->setTime(19, 20)); // telat 20 menit
     $this->post("/pegawai/reservasi/{$booking->code}/hadir")->assertSessionHasErrors('aturan');
 
-    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
+    $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'paid_before' => 130000]);
     $this->post("/pegawai/reservasi/{$booking->code}/hadir")->assertSessionHasNoErrors();
 
     expect($booking->refresh()->status)->toBe(BookingStatus::CheckedIn)

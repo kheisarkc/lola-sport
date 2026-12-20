@@ -59,6 +59,7 @@
                         <form method="POST" action="{{ route('staff.payments.cash', $booking) }}" class="card s-inline-pay-form"
                               onsubmit="return confirm('Uangnya sudah diterima?');">
                             @csrf
+                            <input type="hidden" name="paid_before" value="{{ $paid }}">
                             <fieldset class="field">
                                 <legend>Uang yang diterima</legend>
                                 <div class="money-choice tnum">

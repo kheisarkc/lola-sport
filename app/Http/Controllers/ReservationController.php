@@ -146,11 +146,12 @@ class ReservationController extends Controller
         }
         $data = $request->validate([
             'amount' => ['required', 'integer', 'min:1'],
+            'paid_before' => ['sometimes', 'integer', 'min:0'],
             // KNF-03: bukti hanya gambar/PDF kecil dan disimpan privat.
             'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
         ], attributes: ['amount' => 'nominal', 'proof' => 'bukti pembayaran']);
 
-        $payments->submitProof($booking, (int) $data['amount'], $request->file('proof'));
+        $payments->submitProof($booking, (int) $data['amount'], $request->file('proof'), (int) ($data['paid_before'] ?? 0));
 
         return redirect()->route('reservations.show', $booking)
             ->with('success', 'Bukti terkirim. Pegawai akan memeriksanya.');

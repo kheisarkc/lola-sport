@@ -4,6 +4,7 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 // UC-03, UC-08, UC-09, KF-06, KF-12, KF-13, KNF-05
 
@@ -11,6 +12,7 @@ function sendProof($booking, int $amount, ?UploadedFile $file = null)
 {
     return test()->post("/reservasi/{$booking->code}/bayar", [
         'amount' => $amount,
+        'paid_before' => $booking->paidAmount(),
         'proof' => $file ?? proofFile(),
     ]);
 }
@@ -93,7 +95,9 @@ it('requires a reason to reject and cancels the booking when the first DP proof 
 
     $this->actingAs(staff());
     $this->post("/pegawai/pembayaran/{$payment->id}/tolak", ['reason' => ''])->assertSessionHasErrors('reason');
-    $this->post("/pegawai/pembayaran/{$payment->id}/tolak", ['reason' => 'Nominal tidak ada di mutasi'])->assertSessionHasNoErrors();
+    $this->post("/pegawai/pembayaran/{$payment->id}/tolak", ['reason' => 'Nominal tidak ada di mutasi'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success', 'Bukti ditolak. Pesanan dibatalkan dan jamnya tersedia kembali.');
 
     expect($payment->refresh()->status)->toBe(PaymentStatus::Rejected)
         ->and($booking->refresh()->status)->toBe(BookingStatus::Cancelled)
@@ -107,10 +111,55 @@ it('keeps a confirmed booking confirmed when a settlement proof is rejected', fu
     sendProof($booking, 130000);
 
     $settlement = Payment::query()->where('status', PaymentStatus::Pending)->firstOrFail();
-    $this->actingAs(staff())->post("/pegawai/pembayaran/{$settlement->id}/tolak", ['reason' => 'Bukti buram']);
+    $this->actingAs(staff())->post("/pegawai/pembayaran/{$settlement->id}/tolak", ['reason' => 'Bukti buram'])
+        ->assertSessionHas('success', 'Bukti ditolak. Pelanggan bisa mengirim ulang.');
 
     expect($booking->refresh()->status)->toBe(BookingStatus::Confirmed)
         ->and($booking->paidAmount())->toBe(130000);
+});
+
+it('rejects a stale DP form while allowing a new settlement of the same amount', function (string $method) {
+    $booking = bookAsCustomer();
+    $url = "/pegawai/reservasi/{$booking->code}/tunai";
+    $input = ['amount' => 130000, 'cara' => $method, 'paid_before' => 0];
+    $this->actingAs(staff())->post($url, $input)->assertSessionHasNoErrors();
+    $this->post($url, $input)->assertSessionHasErrors('aturan');
+    expect($booking->fresh()->remainingAmount())->toBe(130000);
+
+    $this->get("/pegawai/reservasi/{$booking->code}")->assertSee('name="paid_before" value="130000"', false);
+    $this->post($url, [...$input, 'paid_before' => 130000])->assertSessionHasNoErrors();
+    expect($booking->fresh()->remainingAmount())->toBe(0);
+})->with(['tunai', 'qris']);
+
+it('does not turn a stale proof form into a second payment after approval', function () {
+    $booking = bookAsCustomer();
+    sendProof($booking, 130000);
+    $payment = $booking->payments()->firstOrFail();
+    $this->actingAs(staff())->post("/pegawai/pembayaran/{$payment->id}/terima")->assertSessionHasNoErrors();
+    auth()->logout();
+
+    $this->post("/reservasi/{$booking->code}/bayar", [
+        'amount' => 130000, 'paid_before' => 0, 'proof' => proofFile(),
+    ])->assertSessionHasErrors('aturan');
+    expect($booking->payments()->count())->toBe(1);
+    $this->get("/reservasi/{$booking->code}")->assertSee('name="paid_before" value="130000"', false);
+});
+
+it('opens legacy private proofs only for staff and returns 404 if missing', function () {
+    $booking = bookAsCustomer();
+    $payment = $booking->payments()->create([
+        'amount' => 130000, 'method' => 'qris', 'status' => PaymentStatus::Pending, 'proof_path' => 'proofs/old.pdf',
+    ]);
+    $url = "/pegawai/pembayaran/{$payment->id}/bukti";
+    $this->actingAs(staff())->get($url)->assertNotFound();
+    Storage::disk('local')->put('proofs/old.pdf', '%PDF-1.4 old proof');
+    $this->actingAs(owner())->get($url)->assertForbidden();
+    $this->actingAs(staff())->get($url)->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertStreamedContent('%PDF-1.4 old proof');
+    Storage::disk('local')->put('other.pdf', '%PDF-1.4 other');
+    $payment->update(['proof_path' => 'other.pdf']);
+    $this->get($url)->assertNotFound();
 });
 
 it('records cash immediately as received money', function () {

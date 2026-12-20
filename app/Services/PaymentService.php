@@ -24,14 +24,14 @@ class PaymentService
     /**
      * UC-03: pelanggan mengirim bukti pembayaran QRIS.
      */
-    public function submitProof(Booking $booking, int $amount, UploadedFile $proof): Payment
+    public function submitProof(Booking $booking, int $amount, UploadedFile $proof, int $paidBefore = 0): Payment
     {
-        return $this->lock->run($booking->court_id, function () use ($booking, $amount, $proof) {
+        return $this->lock->run($booking->court_id, function () use ($booking, $amount, $proof, $paidBefore) {
             $current = $this->lockedBooking($booking);
             if ($current->hasPendingPayment()) {
                 throw RuleViolation::because('Bukti sebelumnya masih menunggu verifikasi pegawai.');
             }
-            $this->ensureAmountAllowed($current, $amount);
+            $this->ensureAmountAllowed($current, $amount, $paidBefore);
 
             // Isi file disimpan di tabel payment_proofs (privat, hanya pegawai yang bisa
             // membuka). proof_path tetap diisi nama file supaya ekstensinya terbaca.
@@ -63,14 +63,14 @@ class PaymentService
      * UC-09: pegawai mencatat uang yang diterima langsung di tempat, tunai atau QRIS.
      * QRIS di tempat tidak perlu bukti: pegawai melihat sendiri uangnya masuk saat itu.
      */
-    public function recordCash(Booking $booking, int $amount, User $staff, PaymentMethod $method = PaymentMethod::Cash): Payment
+    public function recordCash(Booking $booking, int $amount, User $staff, PaymentMethod $method = PaymentMethod::Cash, int $paidBefore = 0): Payment
     {
-        return $this->lock->run($booking->court_id, function () use ($booking, $amount, $staff, $method) {
+        return $this->lock->run($booking->court_id, function () use ($booking, $amount, $staff, $method, $paidBefore) {
             $current = $this->lockedBooking($booking);
             if ($current->hasPendingPayment()) {
                 throw RuleViolation::because('Verifikasi dulu bukti yang masih menunggu sebelum mencatat tunai.');
             }
-            $this->ensureAmountAllowed($current, $amount);
+            $this->ensureAmountAllowed($current, $amount, $paidBefore);
 
             $payment = $current->payments()->create([
                 'amount' => $amount,
@@ -158,13 +158,17 @@ class PaymentService
         return $pending;
     }
 
-    private function ensureAmountAllowed(Booking $booking, int $amount): void
+    private function ensureAmountAllowed(Booking $booking, int $amount, ?int $paidBefore = null): void
     {
         $paid = $booking->paidAmount();
         $remaining = $booking->total - $paid;
 
         if ($remaining <= 0) {
             throw RuleViolation::because('Reservasi ini sudah lunas.');
+        }
+        // Bandingkan setelah pesanan terkunci agar kiriman ulang DP 50% tidak dianggap pelunasan.
+        if ($paidBefore !== null && $paidBefore !== $paid) {
+            throw RuleViolation::because('Pembayaran sudah berubah. Muat ulang pesanan dan cek sisa tagihan.');
         }
         if ($amount > $remaining) {
             throw RuleViolation::because('Nominal melebihi sisa tagihan '.rupiah($remaining).'.');

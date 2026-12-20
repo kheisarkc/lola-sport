@@ -80,6 +80,17 @@ it('approves a proof only once when two staff press approve together', function 
         ->and(AuditEvent::query()->where('booking_id', $booking->id)->where('action', 'payment_approved')->count())->toBe(1);
 });
 
+it('does not turn two simultaneous copies of the same DP into a settlement', function () {
+    $booking = ($this->booking)();
+    $job = ['action' => 'cash', 'staff' => $this->staff->id, 'booking' => $booking->id, 'amount' => 100000];
+
+    $results = runTogether($job, $job);
+
+    expect(array_column($results, 'ok'))->toContain(true, false)
+        ->and($booking->paidAmount())->toBe(100000)
+        ->and($booking->payments()->count())->toBe(1);
+});
+
 it('never accepts more cash than the bill', function () {
     $booking = ($this->booking)();
     $job = ['action' => 'cash', 'staff' => $this->staff->id, 'booking' => $booking->id, 'amount' => 200000];

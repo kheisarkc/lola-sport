@@ -19,6 +19,7 @@
                   onsubmit="return confirm({{ Js::from(($cara === 'qris' ? 'Uang QRIS ' : 'Tunai ').rupiah($left).' dari '.$booking->customer_name.' sudah diterima?') }});">
                 @csrf
                 <input type="hidden" name="amount" value="{{ $left }}">
+                <input type="hidden" name="paid_before" value="{{ $booking->total - $left }}">
                 <input type="hidden" name="cara" value="{{ $cara }}">
                 <button @class(['btn btn-lg btn-block', 'btn-success' => $cara === 'tunai', 'btn-outline' => $cara === 'qris']) type="submit" data-loading-text="Mencatat...">{{ $text }}</button>
             </form>

@@ -143,6 +143,7 @@
                 @else
                     <form method="POST" action="{{ route('reservations.pay', $booking) }}" enctype="multipart/form-data" id="pay-form" novalidate>
                         @csrf
+                        <input type="hidden" name="paid_before" value="{{ $paid }}">
                         @if ($paid === 0 && $choice !== null)
                             <input type="hidden" name="amount" value="{{ $dueNow }}">
                             <div class="pay-fixed c-pay-fixed tnum">

@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 
 function paidBooking(array $overrides, int $amount): void
 {
-    $booking = bookAsCustomer($overrides);
+    $booking = staffBooking($overrides);
     test()->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => $amount]);
     auth()->logout();
 }
@@ -30,7 +30,7 @@ it('counts received money by verification date in WIB', function () {
 });
 
 it('splits DP, settlement and full payment so the parts always equal the total', function () {
-    $booking = bookAsCustomer(); // 260.000
+    $booking = staffBooking(); // 260.000
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     Payment::query()->first()->update(['reviewed_at' => CarbonImmutable::parse('2026-11-05 10:00')]);
     $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'paid_before' => 130000]);
@@ -46,7 +46,7 @@ it('splits DP, settlement and full payment so the parts always equal the total',
 });
 
 it('keeps forfeited DP of cancelled bookings in revenue and ignores pending proofs', function () {
-    $booking = bookAsCustomer();
+    $booking = staffBooking();
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     $this->post("/pegawai/reservasi/{$booking->code}/batal");
     auth()->logout();
@@ -67,7 +67,7 @@ it('keeps forfeited DP of cancelled bookings in revenue and ignores pending proo
 });
 
 it('counts one cancelled booking even if there are two payments', function () {
-    $booking = bookAsCustomer();
+    $booking = staffBooking();
     $url = "/pegawai/reservasi/{$booking->code}";
     $this->actingAs(staff())->post($url.'/tunai', ['amount' => 130000])->assertSessionHasNoErrors();
     $this->post($url.'/tunai', ['amount' => 130000, 'paid_before' => 130000])->assertSessionHasNoErrors();

@@ -81,7 +81,7 @@ it('approves a proof only once when two staff press approve together', function 
 });
 
 it('does not turn two simultaneous copies of the same DP into a settlement', function () {
-    $booking = ($this->booking)();
+    $booking = app(ReservationService::class)->create($this->data, BookingSource::Staff, $this->staff);
     $job = ['action' => 'cash', 'staff' => $this->staff->id, 'booking' => $booking->id, 'amount' => 100000];
 
     $results = runTogether($job, $job);
@@ -92,7 +92,7 @@ it('does not turn two simultaneous copies of the same DP into a settlement', fun
 });
 
 it('never accepts more cash than the bill', function () {
-    $booking = ($this->booking)();
+    $booking = app(ReservationService::class)->create($this->data, BookingSource::Staff, $this->staff);
     $job = ['action' => 'cash', 'staff' => $this->staff->id, 'booking' => $booking->id, 'amount' => 200000];
 
     $results = runTogether($job, $job);

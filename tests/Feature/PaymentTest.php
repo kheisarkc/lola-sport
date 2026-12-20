@@ -106,7 +106,7 @@ it('requires a reason to reject and cancels the booking when the first DP proof 
 
 it('keeps a confirmed booking confirmed when a settlement proof is rejected', function () {
     $booking = bookAsCustomer();
-    $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
+    approveWebDp($booking);
     auth()->logout();
     sendProof($booking, 130000);
 
@@ -119,7 +119,7 @@ it('keeps a confirmed booking confirmed when a settlement proof is rejected', fu
 });
 
 it('rejects a stale DP form while allowing a new settlement of the same amount', function (string $method) {
-    $booking = bookAsCustomer();
+    $booking = staffBooking();
     $url = "/pegawai/reservasi/{$booking->code}/tunai";
     $input = ['amount' => 130000, 'cara' => $method, 'paid_before' => 0];
     $this->actingAs(staff())->post($url, $input)->assertSessionHasNoErrors();
@@ -162,8 +162,37 @@ it('opens legacy private proofs only for staff and returns 404 if missing', func
     $this->get($url)->assertNotFound();
 });
 
-it('records cash immediately as received money', function () {
+it('requires verified QRIS proof before any counter payment on a web booking', function () {
     $booking = bookAsCustomer();
+    $url = "/pegawai/reservasi/{$booking->code}";
+    $this->actingAs(staff())->get($url)->assertOk()
+        ->assertSee('bukti QRIS')->assertDontSee($url.'/tunai')->assertDontSee('Pelanggan bayar langsung di tempat');
+
+    foreach (['tunai', 'qris'] as $method) {
+        foreach ([$booking->minimum_dp, $booking->total] as $amount) {
+            $this->post($url.'/tunai', ['amount' => $amount, 'cara' => $method])->assertSessionHasErrors('aturan');
+        }
+    }
+    $this->post($url.'/tunai', ['amount' => 130000, 'paid_before' => 130000])->assertSessionHasErrors('aturan');
+    expect($booking->refresh()->status)->toBe(BookingStatus::Pending)
+        ->and($booking->payments()->count())->toBe(0)
+        ->and($booking->paidAmount())->toBe(0);
+});
+
+it('allows counter settlement after web DP verification only', function (string $method) {
+    $booking = bookAsCustomer();
+    sendProof($booking, 130000)->assertSessionHasNoErrors();
+    $payment = $booking->payments()->firstOrFail();
+    $url = "/pegawai/reservasi/{$booking->code}/tunai";
+    $this->actingAs(staff())->post($url, ['amount' => 130000, 'cara' => $method])->assertSessionHasErrors('aturan');
+    $this->post("/pegawai/pembayaran/{$payment->id}/terima")->assertSessionHasNoErrors();
+    $this->post($url, ['amount' => 130000, 'cara' => $method, 'paid_before' => 130000])->assertSessionHasNoErrors();
+    expect($booking->refresh()->remainingAmount())->toBe(0)
+        ->and($booking->payments()->count())->toBe(2);
+})->with(['tunai', 'qris']);
+
+it('records cash immediately as received money', function () {
+    $booking = staffBooking();
     $this->actingAs(staff());
 
     $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 50000])->assertSessionHasErrors('aturan');

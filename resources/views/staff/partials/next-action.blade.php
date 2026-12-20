@@ -44,5 +44,5 @@
         <button class="btn btn-lg btn-block btn-outline" type="submit" data-loading-text="Menyimpan...">Tandai tidak datang</button>
     </form>
 @elseif ($booking->status === \App\Enums\BookingStatus::Pending)
-    <p class="next-note">Menunggu pelanggan kirim bukti sampai {{ jam($booking->expires_at) }}.</p>
+    <p class="next-note">Menunggu pelanggan mengirim bukti QRIS sampai {{ jam($booking->expires_at) }}.</p>
 @endif

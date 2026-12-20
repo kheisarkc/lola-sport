@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -71,6 +72,9 @@ class PaymentService
                 throw RuleViolation::because('Verifikasi dulu bukti yang masih menunggu sebelum mencatat tunai.');
             }
             $this->ensureAmountAllowed($current, $amount, $paidBefore);
+            if ($current->source === BookingSource::Website && $paidBefore === 0) {
+                throw RuleViolation::because('Pembayaran pertama pesanan web harus melalui bukti QRIS.');
+            }
 
             $payment = $current->payments()->create([
                 'amount' => $amount,

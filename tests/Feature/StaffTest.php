@@ -108,7 +108,7 @@ it('records a fully paid walk-in reservation paid with QRIS at the counter', fun
 });
 
 it('records the remaining payment at the counter in cash or QRIS', function () {
-    $booking = bookAsCustomer();
+    $booking = staffBooking();
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     $this->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000, 'cara' => 'qris', 'paid_before' => 130000])
         ->assertSessionHasNoErrors()
@@ -168,7 +168,7 @@ it('offers a date strip and a calendar to pick any date', function () {
 });
 
 it('reminds staff to mark bookings whose time has passed', function () {
-    $booking = bookAsCustomer(['date' => '2026-11-10', 'hour' => 12, 'duration' => 1]);
+    $booking = staffBooking(['date' => '2026-11-10', 'hour' => 12, 'duration' => 1]);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     $this->travelTo(now()->setTime(14, 0));
 
@@ -176,7 +176,7 @@ it('reminds staff to mark bookings whose time has passed', function () {
 });
 
 it('shows one main action on each booking card', function () {
-    $dp = bookAsCustomer(['customer_name' => 'Masih DP']);
+    $dp = staffBooking(['customer_name' => 'Masih DP']);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$dp->code}/tunai", ['amount' => 130000]);
 
     $this->get('/pegawai?tanggal=2026-11-12')
@@ -186,7 +186,7 @@ it('shows one main action on each booking card', function () {
 
 it('cancels before start, rejects pending proofs and keeps received DP', function () {
     $booking = bookAsCustomer();
-    $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
+    approveWebDp($booking);
     auth()->logout();
     $this->post("/reservasi/{$booking->code}/bayar", ['amount' => 130000, 'method' => 'qris', 'proof' => proofFile()]);
 
@@ -203,7 +203,7 @@ it('cancels before start, rejects pending proofs and keeps received DP', functio
 });
 
 it('refuses cancellation after the start time', function () {
-    $booking = bookAsCustomer(['date' => '2026-11-10', 'hour' => 11, 'duration' => 1]);
+    $booking = staffBooking(['date' => '2026-11-10', 'hour' => 11, 'duration' => 1]);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
     $this->travelTo(now()->setTime(11, 0));
 
@@ -211,7 +211,7 @@ it('refuses cancellation after the start time', function () {
 });
 
 it('allows check-in only when fully paid and keeps the end time when late', function () {
-    $booking = bookAsCustomer(['date' => '2026-11-10', 'hour' => 19, 'duration' => 2]);
+    $booking = staffBooking(['date' => '2026-11-10', 'hour' => 19, 'duration' => 2]);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
 
     $this->travelTo(now()->setTime(19, 20)); // telat 20 menit
@@ -226,7 +226,7 @@ it('allows check-in only when fully paid and keeps the end time when late', func
 });
 
 it('allows check-in at most 60 minutes early', function () {
-    $booking = bookAsCustomer(['date' => '2026-11-10', 'hour' => 19, 'duration' => 1]);
+    $booking = staffBooking(['date' => '2026-11-10', 'hour' => 19, 'duration' => 1]);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 130000]);
 
     $this->travelTo(now()->setTime(17, 59));
@@ -236,7 +236,7 @@ it('allows check-in at most 60 minutes early', function () {
 });
 
 it('marks no-show only after the start time', function () {
-    $booking = bookAsCustomer(['date' => '2026-11-10', 'hour' => 19, 'duration' => 1]);
+    $booking = staffBooking(['date' => '2026-11-10', 'hour' => 19, 'duration' => 1]);
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 65000]);
 
     $this->post("/pegawai/reservasi/{$booking->code}/tidak-hadir")->assertSessionHasErrors('aturan');
@@ -264,7 +264,7 @@ it('closes and reopens a slot', function () {
 });
 
 it('writes an audit trail with actor names', function () {
-    $booking = bookAsCustomer();
+    $booking = staffBooking();
     $this->actingAs(staff())->post("/pegawai/reservasi/{$booking->code}/tunai", ['amount' => 260000]);
 
     expect(AuditEvent::query()->where('booking_id', $booking->id)->pluck('action')->all())

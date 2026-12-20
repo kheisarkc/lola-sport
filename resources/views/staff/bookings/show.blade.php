@@ -6,7 +6,6 @@
 @php
     $paid = $booking->paidAmount();
     $remaining = $booking->total - $paid;
-    $hasProof = $booking->hasPendingPayment();
     $active = $booking->status->isActive();
     // Pesan siap kirim berisi kode booking: juga dipakai saat pelanggan lupa kode (hanya ke nomor di pesanan).
     $wa = 'https://wa.me/62'.substr((string) $booking->customer_phone, 1).'?text='.rawurlencode(
@@ -51,33 +50,6 @@
         <div class="s-detail-main">
             <div class="detail-action">
                 @include('staff.partials.next-action', ['booking' => $booking])
-
-                @if ($booking->status === BookingStatus::Pending && $paid === 0 && ! $hasProof)
-                    {{-- Pelanggan web datang dan membayar langsung di meja sebelum batas waktu. --}}
-                    <details class="reject">
-                        <summary class="btn btn-block btn-outline">Pelanggan bayar langsung di tempat</summary>
-                        <form method="POST" action="{{ route('staff.payments.cash', $booking) }}" class="card s-inline-pay-form"
-                              onsubmit="return confirm('Uangnya sudah diterima?');">
-                            @csrf
-                            <input type="hidden" name="paid_before" value="{{ $paid }}">
-                            <fieldset class="field">
-                                <legend>Uang yang diterima</legend>
-                                <div class="money-choice tnum">
-                                    <label><input type="radio" name="amount" value="{{ $booking->minimum_dp }}" required><span>DP <strong>{{ rupiah($booking->minimum_dp) }}</strong></span></label>
-                                    <label><input type="radio" name="amount" value="{{ $remaining }}"><span>Lunas <strong>{{ rupiah($remaining) }}</strong></span></label>
-                                </div>
-                            </fieldset>
-                            <fieldset class="field">
-                                <legend>Dibayar pakai</legend>
-                                <div class="money-choice">
-                                    <label><input type="radio" name="cara" value="tunai" required><span>Tunai</span></label>
-                                    <label><input type="radio" name="cara" value="qris"><span>QRIS</span></label>
-                                </div>
-                            </fieldset>
-                            <button class="btn btn-lg btn-block btn-success" type="submit" data-loading-text="Menyimpan...">Simpan pembayaran</button>
-                        </form>
-                    </details>
-                @endif
             </div>
 
             <section class="card">

@@ -196,3 +196,15 @@ test('tanggal pilihan dan identitas penyewa tetap sesuai saat pindah lapangan', 
   await expect(page.locator('#hour')).toHaveValue('');
   await expect(page.locator('#order-review')).toBeHidden();
 });
+
+test('pemilik masuk setelah halaman lama pegawai dibuka tanpa sesi', async ({ page }) => {
+  // Setelah keluar, Kembali dan muat ulang menyimpan tujuan pegawai sebelum login baru.
+  await page.goto('/pegawai/lainnya');
+  await expect(page).toHaveURL(/\/masuk$/);
+  await page.getByLabel('Email').fill('pemilik@lola.test');
+  await page.getByLabel('Kata sandi').fill(password);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page).toHaveURL(/\/pemilik$/);
+  await expect(page.locator('.bottom-nav')).toContainText('Ringkasan');
+  await expectNoHorizontalScroll(page);
+});

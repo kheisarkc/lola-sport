@@ -34,7 +34,10 @@ it('forces a new staff member to replace the temporary password before working',
     [$user, $password] = createStaffAsOwner();
     auth()->logout();
 
-    $this->post('/masuk', ['email' => 'budi@lola.test', 'password' => $password])->assertRedirect('/akun');
+    $this->get('/pemilik/transaksi')->assertRedirect('/masuk');
+    $this->post('/masuk', ['email' => 'budi@lola.test', 'password' => $password])
+        ->assertRedirect('/akun')
+        ->assertSessionMissing('url.intended');
     $this->get('/pegawai')->assertRedirect('/akun');
     $this->get('/akun')->assertOk()->assertSee('Buat kata sandi baru')->assertSee('Kata sandi sementara');
 

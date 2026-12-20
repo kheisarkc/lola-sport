@@ -33,9 +33,10 @@ class PaymentService
             }
             $this->ensureAmountAllowed($current, $amount);
 
-            // Disimpan di storage privat, hanya pegawai yang bisa membuka.
-            $path = $proof->store('proofs', 'local');
-            if ($path === false) {
+            // Isi file disimpan di tabel payment_proofs (privat, hanya pegawai yang bisa
+            // membuka). proof_path tetap diisi nama file supaya ekstensinya terbaca.
+            $content = $proof->get();
+            if ($content === false) {
                 throw RuleViolation::because('Bukti gagal disimpan. Coba kirim ulang.');
             }
 
@@ -43,7 +44,11 @@ class PaymentService
                 'amount' => $amount,
                 'method' => PaymentMethod::Qris,
                 'status' => PaymentStatus::Pending,
-                'proof_path' => $path,
+                'proof_path' => 'proofs/'.$proof->hashName(),
+            ]);
+            $payment->proof()->create([
+                'mime' => $proof->getMimeType() ?: 'application/octet-stream',
+                'content' => base64_encode($content),
             ]);
             if ($current->status === BookingStatus::Pending) {
                 $current->update(['status' => BookingStatus::Review]);

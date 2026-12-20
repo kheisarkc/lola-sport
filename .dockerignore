@@ -17,3 +17,6 @@ storage/framework/cache/data/*
 storage/logs/*
 bootstrap/cache/*.php
 deploy/vps/.env
+vercel.json
+.vercelignore
+.vercel

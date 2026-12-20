@@ -10,11 +10,25 @@ use App\Models\Payment;
 
 // UC-05, UC-06, UC-07, UC-10, UC-12, UC-13, KNF-02
 
-it('shows the demo accounts on the login page', function () {
+it('shows one login form without role choices', function () {
     $this->get('/masuk')
         ->assertOk()
-        ->assertSee('Akun demo untuk mencoba')
-        ->assertSeeInOrder(['Pegawai', 'pegawai@lola.test', 'Pemilik', 'pemilik@lola.test', 'Kata sandi', 'DemoLola2026!']);
+        ->assertSee('Kata sandi')
+        ->assertDontSee('Akun demo untuk mencoba')
+        ->assertDontSee('pegawai@lola.test');
+});
+
+it('shows a logout button in the top bar once logged in', function () {
+    $this->actingAs(staff())->get('/pegawai')->assertOk()->assertSee('Keluar dari akun', false);
+    $this->actingAs(owner())->get('/pemilik')->assertOk()->assertSee('Keluar dari akun', false);
+});
+
+it('ignores an intended page that belongs to the other role', function () {
+    $this->get('/pegawai/verifikasi')->assertRedirect('/masuk');
+    $this->post('/masuk', ['email' => 'pemilik@lola.test', 'password' => 'DemoLola2026!'])->assertRedirect('/pemilik');
+    $this->post('/keluar');
+    $this->get('/pegawai/verifikasi')->assertRedirect('/masuk');
+    $this->post('/masuk', ['email' => 'pegawai@lola.test', 'password' => 'DemoLola2026!'])->assertRedirect('/pegawai/verifikasi');
 });
 
 it('logs staff and owner in to their own home page', function () {

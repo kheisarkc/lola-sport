@@ -1,19 +1,18 @@
 @extends('layouts.app', ['title' => 'Masuk'])
 
-{{-- UC-05: hanya pegawai dan pemilik yang login. --}}
+{{-- UC-05: satu halaman masuk; peran akun menentukan dashboard tujuan. --}}
 @section('hero')
     <section class="s-hero s-hero-sub a-hero">
         <div class="s-container a-narrow">
             <div class="s-hero-title">
                 <h1>Masuk</h1>
-                <p>Khusus pegawai dan pemilik Lola Sport.</p>
+                <p>Masukkan email dan kata sandi akun Anda.</p>
             </div>
         </div>
     </section>
 @endsection
 
 @section('content')
-    @php $demoPass = \Database\Seeders\DatabaseSeeder::DEMO_PASSWORD; @endphp
     <section class="card a-narrow a-card">
         <form method="POST" action="{{ route('login') }}" id="login-form" novalidate>
             @csrf
@@ -36,23 +35,6 @@
             <button class="btn btn-lg btn-block" type="submit" data-loading-text="Memeriksa akun...">Masuk</button>
         </form>
 
-        <div class="alert alert-info small demo-accounts a-demo">
-            <strong>Akun demo untuk mencoba</strong>
-            <dl>
-                <dt>Pegawai</dt>
-                <dd>
-                    <span>pegawai@lola.test</span>
-                    <button type="button" class="a-demo-fill" data-demo-email="pegawai@lola.test" data-demo-pass="{{ $demoPass }}">Pakai</button>
-                </dd>
-                <dt>Pemilik</dt>
-                <dd>
-                    <span>pemilik@lola.test</span>
-                    <button type="button" class="a-demo-fill" data-demo-email="pemilik@lola.test" data-demo-pass="{{ $demoPass }}">Pakai</button>
-                </dd>
-                <dt>Kata sandi</dt>
-                <dd><span>{{ $demoPass }}</span></dd>
-            </dl>
-        </div>
     </section>
 
     <p class="a-back-note">
@@ -86,17 +68,6 @@
                     var eyeOff = btn.querySelector('.s-pass-eye-off');
                     if (eye) eye.hidden = show;
                     if (eyeOff) eyeOff.hidden = !show;
-                });
-            });
-
-            document.querySelectorAll('[data-demo-email]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    emailIn.value = btn.dataset.demoEmail;
-                    passIn.value = btn.dataset.demoPass;
-                    setErr('email', '');
-                    setErr('password', '');
-                    var submitBtn = form.querySelector('button[type="submit"]');
-                    if (submitBtn) submitBtn.focus();
                 });
             });
 

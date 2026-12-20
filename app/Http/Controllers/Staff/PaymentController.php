@@ -11,9 +11,8 @@ use App\Models\User;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Pegawai memverifikasi bukti (UC-08) dan mencatat tunai (UC-09).
@@ -39,11 +38,14 @@ class PaymentController extends Controller
     /**
      * Bukti dibuka lewat controller ini, bukan link publik (KNF-03).
      */
-    public function proof(Payment $payment): StreamedResponse
+    public function proof(Payment $payment): Response
     {
-        abort_unless($payment->proof_path && Storage::disk('local')->exists($payment->proof_path), 404);
+        $proof = $payment->proof;
+        abort_unless($payment->proof_path && $proof, 404);
 
-        return Storage::disk('local')->response($payment->proof_path, null, [
+        return response($proof->bytes(), 200, [
+            'Content-Type' => $proof->mime,
+            'Content-Disposition' => 'inline; filename="'.basename($payment->proof_path).'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

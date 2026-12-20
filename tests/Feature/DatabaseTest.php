@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -23,4 +24,14 @@ it('rejects non-positive payments at the database level', function () {
 
 it('answers the health check', function () {
     $this->get('/up')->assertOk();
+});
+
+it('prepares the database on boot and seeds only an empty one', function () {
+    User::query()->delete();
+
+    $this->artisan('lola:siapkan-database')->assertSuccessful();
+    expect(User::query()->count())->toBe(2);
+
+    $this->artisan('lola:siapkan-database')->assertSuccessful();
+    expect(User::query()->count())->toBe(2);
 });
